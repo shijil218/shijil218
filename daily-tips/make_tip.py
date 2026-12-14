@@ -137,7 +137,7 @@ def build_assets(tip, num):
         "pill_ml": text_img("ഇന്നത്തെ ടിപ്പ്", LAT_B, 46, WHITE),
         "title_ml": text_img(tip["title_ml"], LAT_B, 84, WHITE, 960),
         "title_en": text_img(tip["title_en"], LAT_B, 50, CYAN, 960),
-        "small_title": text_img(tip["title_ml"], LAT_B, 56, WHITE, 900),
+        "small_title": text_img(tip["title_ml"], LAT_B, 56, WHITE, 760),
         "steps": [(text_img(s["ml"], LAT_B, 52, WHITE, 760), keyline(s["en"], 42, MUTED)) for s in tip["steps"]],
         "nums": [text_img(str(i + 1), LAT_B, 56, NAVY) for i in range(3)],
         "cta": [text_img("ഉപകാരപ്പെട്ടോ?", LAT_B, 76, WHITE), text_img("SAVE  ·  SHARE  ·  FOLLOW", LAT_B, 54, ACCENT),
@@ -176,7 +176,7 @@ def frame(t, A, starts, ds, total):
         ov = Image.new("RGBA", c.size); d = ImageDraw.Draw(ov)
         mascot(d, 175, 300, 120, int(255 * sa), t)
         c.alpha_composite(ov)
-        place(c, A["small_title"], 270 + A["small_title"].width / 2 if A["small_title"].width < 740 else W / 2 + 100, 270, sa)
+        place(c, A["small_title"], 270 + A["small_title"].width / 2, 270, sa)
         for i, (ml, en) in enumerate(A["steps"]):
             st = starts[i + 1] - 0.15
             p = ease((t - st) / .45)
