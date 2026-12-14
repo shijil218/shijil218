@@ -1,0 +1,96 @@
+# Captions for the daily tip Reels
+
+Copy the caption under each video. Set the location to **Chakkarakal, Kannur** when posting.
+Suggested posting times: 9 am, 12:30 pm, 4 pm, 7 pm, 9 pm (spread the 5 Reels through the day, not all at once).
+
+---
+
+## Day 1
+
+### Tip 1 · Laptop slow at startup (tip-01-startup-apps.mp4)
+ലാപ്ടോപ്പ് ഓൺ ആകാൻ ഒരുപാട് സമയം എടുക്കുന്നുണ്ടോ? 🐢💻
+Ctrl + Shift + Esc → Startup apps → ആവശ്യമില്ലാത്തവ Disable ചെയ്യൂ. അടുത്ത തവണ മുതൽ വേഗത്തിൽ ഓൺ ആകും! ⚡
+Save ചെയ്ത് വെക്കൂ, slow laptop ഉള്ള friend-നെ tag ചെയ്യൂ 👇
+📞 +91 94475 40218 (WhatsApp) · 🌐 www.kannurcomputers.com
+📍 Chakkarakal Bus Stand, Near Sana Fancy, Kannur
+#kannur #chakkarakal #laptoptips #techtips #malayalamtechtips #computertips #kannurcomputers
+
+### Tip 2 · Quick screenshot (tip-02-screenshot.mp4)
+കമ്പ്യൂട്ടർ screen-ന്റെ ഫോട്ടോ ഫോണിൽ എടുക്കുന്നവരാണോ? 📸😅
+Win + Shift + S → വേണ്ട ഭാഗം select ചെയ്യൂ → Ctrl + V കൊണ്ട് എവിടെയും paste ചെയ്യാം!
+ഉപകാരപ്പെട്ടെങ്കിൽ Save ചെയ്യൂ 🔖
+📞 +91 94475 40218 (WhatsApp) · 🌐 www.kannurcomputers.com
+📍 Chakkarakal Bus Stand, Near Sana Fancy, Kannur
+#kannur #techtips #windowstips #keyboardshortcuts #malayalamtechtips #computertips #kannurcomputers
+
+### Tip 3 · C: drive full (tip-03-storage-cleanup.mp4)
+C drive ചുവപ്പ് നിറത്തിൽ ഫുൾ ആയോ? 🔴
+Settings → System → Storage → Temporary files remove ചെയ്യൂ. Storage Sense ഓൺ ചെയ്താൽ ഇത് തനിയെ നടക്കും ✅
+എന്നിട്ടും slow ആണെങ്കിൽ SSD upgrade-ന് ഞങ്ങളെ വിളിക്കൂ!
+📞 +91 94475 40218 (WhatsApp) · 🌐 www.kannurcomputers.com
+📍 Chakkarakal Bus Stand, Near Sana Fancy, Kannur
+#kannur #chakkarakal #windowstips #storage #ssdupgrade #malayalamtechtips #kannurcomputers
+
+### Tip 4 · Battery last longer (tip-04-battery-life.mp4)
+ലാപ്ടോപ്പ് ബാറ്ററി പെട്ടെന്ന് തീരുന്നുണ്ടോ? 🔋
+✅ 20% താഴെ എത്തുന്നതിന് മുമ്പ് ചാർജ് ചെയ്യൂ
+✅ കിടക്കയിലും തലയിണയിലും വെച്ച് ഉപയോഗിക്കരുത്
+✅ Battery saver + കുറഞ്ഞ brightness
+ബാറ്ററി വീർത്തോ മാറ്റണോ? Original battery-ക്ക് വിളിക്കൂ!
+📞 +91 94475 40218 (WhatsApp) · 🌐 www.kannurcomputers.com
+📍 Chakkarakal Bus Stand, Near Sana Fancy, Kannur
+#kannur #laptopbattery #batterytips #laptoptips #malayalamtechtips #kannurcomputers
+
+### Tip 5 · Clean your keyboard (tip-05-keyboard-clean.mp4)
+കീബോർഡിൽ പൊടിയും ഭക്ഷണത്തരികളും? 🍪⌨️
+Shut down → ചരിച്ച് തട്ടുക, brush ചെയ്യുക → Isopropyl alcohol തുണിയിൽ എടുത്ത് തുടയ്ക്കുക. വെള്ളം നേരിട്ട് ഒഴിക്കരുത്! 🚫💧
+Keys പ്രവർത്തിക്കുന്നില്ലെങ്കിൽ keyboard replacement-ന് വിളിക്കൂ.
+📞 +91 94475 40218 (WhatsApp) · 🌐 www.kannurcomputers.com
+📍 Chakkarakal Bus Stand, Near Sana Fancy, Kannur
+#kannur #chakkarakal #keyboardcleaning #laptopcleaning #techtips #malayalamtechtips #kannurcomputers
+
+---
+
+## Day 2
+
+### Tip 6 · Lock your PC (tip-06-lock-pc.mp4)
+എഴുന്നേറ്റ് പോകുമ്പോൾ മറ്റുള്ളവർ നിങ്ങളുടെ screen കാണുന്നുണ്ടോ? 👀
+Win + L → ഉടനെ lock! Files ഒന്നും close ആകില്ല, PIN അടിച്ചാൽ തുടരാം 🔒
+Office-ൽ ഉള്ള friend-നെ tag ചെയ്യൂ 👇
+📞 +91 94475 40218 (WhatsApp) · 🌐 www.kannurcomputers.com
+📍 Chakkarakal Bus Stand, Near Sana Fancy, Kannur
+#kannur #windowstips #keyboardshortcuts #officetips #malayalamtechtips #kannurcomputers
+
+### Tip 7 · Reopen a closed tab (tip-07-reopen-tab.mp4)
+അബദ്ധത്തിൽ tab close ആയിപ്പോയോ? 😱
+Ctrl + Shift + T → അടച്ച tab തിരികെ! വീണ്ടും അമർത്തിയാൽ അതിനു മുമ്പുള്ളവയും വരും. Chrome-ലും Edge-ലും ✅
+Save ചെയ്ത് വെക്കൂ 🔖
+📞 +91 94475 40218 (WhatsApp) · 🌐 www.kannurcomputers.com
+📍 Chakkarakal Bus Stand, Near Sana Fancy, Kannur
+#kannur #chrometips #keyboardshortcuts #techtips #malayalamtechtips #kannurcomputers
+
+### Tip 8 · Protect your email (tip-08-two-step.mp4)
+Gmail password ആർക്കെങ്കിലും കിട്ടിയാലോ? 🔐
+Google Account → Security → 2-Step Verification ഓൺ ചെയ്യൂ. ഇനി നിങ്ങളുടെ ഫോൺ ഇല്ലാതെ ആർക്കും login ചെയ്യാൻ പറ്റില്ല ✅
+ഈ video family group-ൽ share ചെയ്യൂ 👨‍👩‍👧
+📞 +91 94475 40218 (WhatsApp) · 🌐 www.kannurcomputers.com
+📍 Chakkarakal Bus Stand, Near Sana Fancy, Kannur
+#kannur #cybersecurity #gmailtips #onlinesafety #malayalamtechtips #kannurcomputers
+
+### Tip 9 · Laptop overheating (tip-09-overheating.mp4)
+ലാപ്ടോപ്പ് വല്ലാതെ ചൂടാകുന്നുണ്ടോ, fan ശബ്ദം കൂടുതലാണോ? 🔥
+✅ മേശ പോലുള്ള ഉറച്ച പ്രതലത്തിൽ വെക്കൂ
+✅ Vents അടയാതെ നോക്കൂ, laptop stand നല്ലതാണ്
+✅ എന്നിട്ടും ചൂടാണെങ്കിൽ fan cleaning + thermal paste സമയമായി
+Service-ന് വിളിക്കൂ!
+📞 +91 94475 40218 (WhatsApp) · 🌐 www.kannurcomputers.com
+📍 Chakkarakal Bus Stand, Near Sana Fancy, Kannur
+#kannur #chakkarakal #laptopservice #overheating #laptopcleaning #malayalamtechtips #kannurcomputers
+
+### Tip 10 · Back up your files (tip-10-backup.mp4)
+Hard disk പെട്ടെന്ന് കേടായാൽ നിങ്ങളുടെ photos എന്താകും? 😟
+Important files എപ്പോഴും 2 സ്ഥലത്ത്: External disk + Google Drive പോലുള്ള cloud. ആഴ്ചയിൽ ഒരിക്കൽ backup ശീലമാക്കൂ ✅
+Data നഷ്ടപ്പെട്ടോ? Data recovery-ക്ക് വിളിക്കൂ!
+📞 +91 94475 40218 (WhatsApp) · 🌐 www.kannurcomputers.com
+📍 Chakkarakal Bus Stand, Near Sana Fancy, Kannur
+#kannur #databackup #datarecovery #techtips #malayalamtechtips #kannurcomputers
