@@ -141,3 +141,52 @@ Network setup-ന് ഞങ്ങളെ വിളിക്കൂ!
 📞 +91 94475 40218 (WhatsApp) · 🌐 www.kannurcomputers.com
 📍 Chakkarakal Bus Stand, Near Sana Fancy, Kannur
 #kannur #chakkarakal #wifitips #internetspeed #techtips #malayalamtechtips #kannurcomputers
+
+---
+
+## Day 4
+
+### Tip 16 · Open File Explorer (tip-16-file-explorer.mp4)
+Files തുറക്കാൻ എപ്പോഴും "My Computer" തിരഞ്ഞ് നടക്കുകയാണോ? 📁
+Win + E → File Explorer ഉടനെ! കൂടുതൽ ഉപയോഗിക്കുന്ന folder right-click → Pin to Quick access ✅
+Save ചെയ്ത് വെക്കൂ 🔖
+📞 +91 94475 40218 (WhatsApp) · 🌐 www.kannurcomputers.com
+📍 Chakkarakal Bus Stand, Near Sana Fancy, Kannur
+#kannur #windowstips #keyboardshortcuts #techtips #malayalamtechtips #kannurcomputers
+
+### Tip 17 · Printer not printing (tip-17-printer-stuck.mp4)
+Print കൊടുത്തിട്ടും printer അനങ്ങുന്നില്ലേ? 🖨️😤
+✅ Printer off ചെയ്ത് on ചെയ്യൂ, cable / Wi-Fi check ചെയ്യൂ
+✅ Settings → Printers & scanners → ശരിയായ printer select ചെയ്യൂ
+✅ Print queue തുറന്ന് കുടുങ്ങിയ prints cancel ചെയ്യൂ
+എന്നിട്ടും ശരിയായില്ലെങ്കിൽ ഞങ്ങളെ വിളിക്കൂ!
+📞 +91 94475 40218 (WhatsApp) · 🌐 www.kannurcomputers.com
+📍 Chakkarakal Bus Stand, Near Sana Fancy, Kannur
+#kannur #chakkarakal #printertips #printerproblem #techtips #malayalamtechtips #kannurcomputers
+
+### Tip 18 · Phone photos to PC (tip-18-phone-photos-pc.mp4)
+Phone photos PC-ലേക്ക് WhatsApp വഴി അയക്കുകയാണോ? Quality പോകും! 📱➡️💻
+USB cable connect ചെയ്യൂ → phone-ൽ "File transfer" select ചെയ്യൂ → DCIM folder-ൽ നിന്ന് copy ചെയ്യൂ. Original quality കിട്ടും ✅
+📞 +91 94475 40218 (WhatsApp) · 🌐 www.kannurcomputers.com
+📍 Chakkarakal Bus Stand, Near Sana Fancy, Kannur
+#kannur #phonetips #photobackup #techtips #malayalamtechtips #kannurcomputers
+
+### Tip 19 · Public Wi-Fi safety (tip-19-public-wifi.mp4)
+Bus stand-ലോ café-ലോ free Wi-Fi കണ്ടാൽ ഉടനെ connect ചെയ്യുന്നവരാണോ? 📶⚠️
+❌ Public Wi-Fi-ൽ banking-ഉം UPI-യും വേണ്ട, mobile data ഉപയോഗിക്കൂ
+✅ Address bar-ൽ https ഉണ്ടോ എന്ന് നോക്കൂ
+✅ ഉപയോഗം കഴിഞ്ഞാൽ network "Forget" ചെയ്യൂ
+Friends-ന് share ചെയ്യൂ 🙏
+📞 +91 94475 40218 (WhatsApp) · 🌐 www.kannurcomputers.com
+📍 Chakkarakal Bus Stand, Near Sana Fancy, Kannur
+#kannur #kerala #cybersafety #publicwifi #onlinesafety #malayalamtechtips #kannurcomputers
+
+### Tip 20 · Charger care (tip-20-charger-care.mp4)
+Charger wire അറ്റത്ത് പൊട്ടി tape ഒട്ടിച്ച് ഉപയോഗിക്കുകയാണോ? 🔌😬
+✅ ഊരുമ്പോൾ wire-ൽ വലിക്കരുത്, plug-ൽ പിടിക്കൂ
+✅ അയച്ച് ചുറ്റൂ, അറ്റത്ത് മടക്കരുത്
+✅ Local charger വേണ്ട, ശരിയായ wattage ഉള്ള charger മാത്രം
+Laptop repair-നും battery-ക്കും ഞങ്ങളെ വിളിക്കൂ!
+📞 +91 94475 40218 (WhatsApp) · 🌐 www.kannurcomputers.com
+📍 Chakkarakal Bus Stand, Near Sana Fancy, Kannur
+#kannur #chakkarakal #laptopcharger #laptoptips #laptoprepair #malayalamtechtips #kannurcomputers
