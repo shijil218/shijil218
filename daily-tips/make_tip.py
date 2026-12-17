@@ -61,14 +61,14 @@ def build_audio(tip, cta, voice, work):
     music = cm.music(total, seed=sum(map(ord, tip["id"])))
     # duck music under the voice
     env_v = np.convolve(np.abs(voice_buf), np.ones(2205) / 2205, mode="same")
-    duck = np.where(env_v > 0.02, 0.10, 0.28)
+    duck = np.where(env_v > 0.02, 0.16, 0.42)
     duck = np.convolve(duck, np.ones(8820) / 8820, mode="same")
     sfx = np.zeros_like(voice_buf)
     cm.add(sfx, cm.ding(), 0.05)
     for st in starts[1:4]:
         cm.add(sfx, cm.pop(), max(0, st - 0.15))
     cm.add(sfx, cm.ding(), starts[4] - 0.1)
-    mix = voice_buf + music[: len(voice_buf)] * duck + sfx * 0.35
+    mix = voice_buf + music[: len(voice_buf)] * duck + sfx * 0.45
     mix /= max(1.0, np.max(np.abs(mix)) / 0.97)
     wav = os.path.join(work, "mix.wav")
     cm.write_wav(wav, mix)

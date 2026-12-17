@@ -94,3 +94,50 @@ Data നഷ്ടപ്പെട്ടോ? Data recovery-ക്ക് വിള�
 📞 +91 94475 40218 (WhatsApp) · 🌐 www.kannurcomputers.com
 📍 Chakkarakal Bus Stand, Near Sana Fancy, Kannur
 #kannur #databackup #datarecovery #techtips #malayalamtechtips #kannurcomputers
+
+---
+
+## Day 3
+
+### Tip 11 · Jump to the desktop (tip-11-show-desktop.mp4)
+ഒരുപാട് windows തുറന്നിട്ട് desktop-ലെ file കാണുന്നില്ലേ? 🪟🪟🪟
+Win + D → എല്ലാം ഒറ്റയടിക്ക് മാറും! വീണ്ടും അമർത്തിയാൽ തിരികെ ✅
+Save ചെയ്ത് വെക്കൂ 🔖
+📞 +91 94475 40218 (WhatsApp) · 🌐 www.kannurcomputers.com
+📍 Chakkarakal Bus Stand, Near Sana Fancy, Kannur
+#kannur #windowstips #keyboardshortcuts #techtips #malayalamtechtips #kannurcomputers
+
+### Tip 12 · Clipboard history (tip-12-clipboard-history.mp4)
+പുതിയത് copy ചെയ്തപ്പോൾ പഴയത് പോയോ? 😩
+Win + V → ആദ്യം Turn on → ഇനി copy ചെയ്തതെല്ലാം ഒരു list-ൽ! വേണ്ടത് click ചെയ്ത് paste ചെയ്യാം 📋
+Office-ലെ friend-നെ tag ചെയ്യൂ 👇
+📞 +91 94475 40218 (WhatsApp) · 🌐 www.kannurcomputers.com
+📍 Chakkarakal Bus Stand, Near Sana Fancy, Kannur
+#kannur #windowstips #officetips #productivity #malayalamtechtips #kannurcomputers
+
+### Tip 13 · Fake SMS scam (tip-13-fake-sms.mp4)
+"കറന്റ് ബിൽ അടച്ചില്ല, ഇന്ന് രാത്രി connection cut ചെയ്യും" എന്ന message വന്നോ? ⚠️
+❌ Link-ൽ click ചെയ്യരുത്
+❌ OTP ആർക്കും കൊടുക്കരുത്
+✅ സംശയം തോന്നിയാൽ official website-ലോ office-ലോ നേരിട്ട് ചോദിക്കൂ
+ഈ video family group-ൽ share ചെയ്യൂ, പ്രായമായവരെ രക്ഷിക്കാം 🙏
+📞 +91 94475 40218 (WhatsApp) · 🌐 www.kannurcomputers.com
+📍 Chakkarakal Bus Stand, Near Sana Fancy, Kannur
+#kannur #kerala #scamalert #cybersafety #onlinefraud #malayalamtechtips #kannurcomputers
+
+### Tip 14 · Don't skip updates (tip-14-windows-update.mp4)
+Update വരുമ്പോൾ എപ്പോഴും "പിന്നെ ചെയ്യാം" എന്ന് വെക്കുന്നവരാണോ? 🙈
+Updates-ൽ virus-ൽ നിന്ന് രക്ഷിക്കുന്ന security fixes ഉണ്ട്. Settings → Windows Update → Check for updates. Active hours set ചെയ്താൽ ജോലിക്കിടെ restart ആകില്ല ✅
+📞 +91 94475 40218 (WhatsApp) · 🌐 www.kannurcomputers.com
+📍 Chakkarakal Bus Stand, Near Sana Fancy, Kannur
+#kannur #windowsupdate #cybersecurity #techtips #malayalamtechtips #kannurcomputers
+
+### Tip 15 · Slow Wi-Fi (tip-15-wifi-speed.mp4)
+വീട്ടിലെ Wi-Fi ചില മുറികളിൽ മാത്രം slow ആണോ? 📶
+✅ Router 30 seconds off ചെയ്ത് on ചെയ്യൂ
+✅ വീടിന്റെ നടുവിൽ, ഉയരത്തിൽ വെക്കൂ, അലമാരയ്ക്കുള്ളിൽ വേണ്ട
+✅ അടുത്താണെങ്കിൽ 5 GHz network-ൽ connect ചെയ്യൂ
+Network setup-ന് ഞങ്ങളെ വിളിക്കൂ!
+📞 +91 94475 40218 (WhatsApp) · 🌐 www.kannurcomputers.com
+📍 Chakkarakal Bus Stand, Near Sana Fancy, Kannur
+#kannur #chakkarakal #wifitips #internetspeed #techtips #malayalamtechtips #kannurcomputers
