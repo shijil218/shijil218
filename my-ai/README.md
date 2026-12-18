@@ -25,13 +25,13 @@ Supabase URL + anon key.
 | Phase | Scope | State |
 |---|---|---|
 | 1 | Structure, responsive UI, auth, Supabase schema, chat UI + history CRUD/search | ✅ done, tested |
-| 2 | AI providers, streaming, fallback, usage | ⏳ next (blocks live voice chat) |
+| 2 | AI providers, streaming, fallback, usage | ✅ web + server done, see docs/AI.md; Android/desktop streaming ⏳ |
 | 3 | Voice: **TTS engine + Voice Studio done** (see docs/VOICE.md); STT/VAD/live loop ⏳ | 🟡 partial |
 | 4 | Voice cloning (consent-based) | ✅ built; untested against live ElevenLabs |
 | 5 | Memory | ⏳ |
 | 6 | Android / Windows polish + sync | Android scaffold started |
 | 7 | Tests, deploy, installers | ⏳ |
 
-**Honest note:** in Phase 1 the chat saves your messages but there is **no AI reply yet** — no provider is wired until Phase 2.
+**Note:** AI replies need at least one provider key (docs/AI.md). Adapters are tested against mocked provider streams, not live APIs.
 
 Setup: see [docs/SETUP.md](docs/SETUP.md).

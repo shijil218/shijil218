@@ -124,3 +124,31 @@ insert into vres select 'other user sees no voice data',
 reset role;
 select 'voice: '||name, case when ok then 'PASS' else 'FAIL' end from vres order by 1;
 select case when bool_and(ok) then 'VOICE ALL PASS' else 'VOICE FAILURES' end from vres;
+
+-- ───────── AI providers (0003) ─────────
+\echo '--- ai providers ---'
+create temp table ares(name text, ok boolean);
+grant all on ares to public;
+insert into public.ai_settings(user_id,provider,model) values ('00000000-0000-0000-0000-00000000000a','anthropic','m');
+insert into public.ai_provider_configs(user_id,provider,encrypted_key,key_hint) values ('00000000-0000-0000-0000-00000000000a','openai','ENC','1234');
+insert into public.usage_logs(user_id,provider,model,status) values ('00000000-0000-0000-0000-00000000000a','openai','m','ok');
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-00000000000a',false);
+do $$ begin
+  begin perform 1 from public.ai_provider_configs; insert into ares values ('client cannot read provider keys', false);
+  exception when insufficient_privilege then insert into ares values ('client cannot read provider keys', true); end;
+  begin insert into public.usage_logs(user_id,provider,model,status) values ('00000000-0000-0000-0000-00000000000a','x','y','ok'); insert into ares values ('client cannot forge usage', false);
+  exception when insufficient_privilege then insert into ares values ('client cannot forge usage', true); end;
+  begin update public.ai_settings set model='z'; insert into ares values ('client cannot write ai settings', false);
+  exception when insufficient_privilege then insert into ares values ('client cannot write ai settings', true); end;
+end $$;
+insert into ares select 'owner reads settings+usage', (select count(*) from public.ai_settings)=1 and (select count(*) from public.usage_logs)=1;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-00000000000b',false);
+insert into ares select 'other user sees no ai data', (select count(*) from public.ai_settings)=0 and (select count(*) from public.usage_logs)=0;
+reset role;
+do $$ begin
+  begin insert into public.ai_settings(user_id,temperature) values ('00000000-0000-0000-0000-00000000000b',5); insert into ares values ('temperature bounded', false);
+  exception when check_violation then insert into ares values ('temperature bounded', true); end;
+end $$;
+select 'ai: '||name, case when ok then 'PASS' else 'FAIL' end from ares order by 1;
+select case when bool_and(ok) then 'AI ALL PASS' else 'AI FAILURES' end from ares;

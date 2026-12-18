@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { UserStore } from './types.js';
+import type { NewMessage, UserStore } from './types.js';
 import type { Conversation, Message, Profile, ProfilePatch } from '../types.js';
 
 /** In-memory store used by tests only. Enforces per-user isolation like RLS does. */
@@ -70,7 +70,7 @@ class MemoryUserStore implements UserStore {
       .filter((m) => m.conversation_id === conversationId && m.user_id === this.uid)
       .map(({ user_id: _u, ...m }) => m);
   }
-  async addMessage(input: { conversation_id: string; role: Message['role']; content: string }) {
+  async addMessage(input: NewMessage) {
     const conv = await this.getConversation(input.conversation_id);
     if (!conv) throw new Error('addMessage: conversation not found');
     const m = { id: randomUUID(), user_id: this.uid, created_at: new Date().toISOString(), ...input };

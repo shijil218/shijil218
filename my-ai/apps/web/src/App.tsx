@@ -9,6 +9,8 @@ import { Login } from './pages/Login';
 import { Chat } from './pages/Chat';
 import { Profile } from './pages/Profile';
 import { VoiceStudio } from './pages/VoiceStudio';
+import { AiSettings } from './pages/AiSettings';
+import { Usage } from './pages/Usage';
 import { VoiceProvider } from './auth/VoiceProvider';
 import { Sidebar } from './components/Sidebar';
 import { SetupNeeded } from './components/SetupNeeded';
@@ -62,6 +64,8 @@ function Gate() {
         <Route path="c/:id" element={<ChatRoute />} />
         <Route path="profile" element={<Profile />} />
         <Route path="voice" element={<VoiceStudio />} />
+        <Route path="ai" element={<AiSettings />} />
+        <Route path="usage" element={<Usage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

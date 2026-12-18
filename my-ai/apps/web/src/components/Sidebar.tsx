@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { NavLink } from 'react-router-dom';
-import { AudioLines, Check, MessageSquare, Pencil, Plus, Search, Trash2, User, X, LogOut } from 'lucide-react';
+import { AudioLines, BarChart3, Check, Cpu, MessageSquare, Pencil, Plus, Search, Trash2, User, X, LogOut } from 'lucide-react';
 import type { Conversation } from '../lib/types';
 import { Logo } from './Logo';
 
@@ -70,6 +70,12 @@ export function Sidebar(p: Props) {
         ))}
       </nav>
       <div className="border-t border-zinc-200 pt-2 dark:border-white/10">
+        <NavLink to="/ai" onClick={p.onNavigate} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-zinc-100 dark:hover:bg-white/5">
+          <Cpu size={14} /> AI models & keys
+        </NavLink>
+        <NavLink to="/usage" onClick={p.onNavigate} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-zinc-100 dark:hover:bg-white/5">
+          <BarChart3 size={14} /> Usage
+        </NavLink>
         <NavLink to="/voice" onClick={p.onNavigate} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-zinc-100 dark:hover:bg-white/5">
           <AudioLines size={14} /> Voice Studio
         </NavLink>

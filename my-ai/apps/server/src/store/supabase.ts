@@ -1,10 +1,10 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Config } from '../config.js';
-import type { Authenticator, StoreFactory, UserStore } from './types.js';
+import type { Authenticator, NewMessage, StoreFactory, UserStore } from './types.js';
 import type { Conversation, Message, Profile, ProfilePatch } from '../types.js';
 
 const CONV_COLS = 'id,title,is_private,created_at,updated_at';
-const MSG_COLS = 'id,conversation_id,role,content,created_at';
+const MSG_COLS = 'id,conversation_id,role,content,created_at,provider,model';
 const PROFILE_COLS =
   'id,display_name,theme,chat_language,voice_input_language,speak_language,memory_enabled,private_mode';
 
@@ -89,7 +89,7 @@ class SupabaseUserStore implements UserStore {
     if (error) fail(error, 'listMessages');
     return (data ?? []) as Message[];
   }
-  async addMessage(input: { conversation_id: string; role: Message['role']; content: string }) {
+  async addMessage(input: NewMessage) {
     const { data, error } = await this.db
       .from('messages').insert({ ...input, user_id: this.userId }).select(MSG_COLS).single();
     if (error) fail(error, 'addMessage');

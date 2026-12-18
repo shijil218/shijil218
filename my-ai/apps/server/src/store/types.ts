@@ -1,5 +1,7 @@
 import type { Conversation, Message, Profile, ProfilePatch } from '../types.js';
 
+export type NewMessage = { conversation_id: string; role: Message['role']; content: string; provider?: string; model?: string; tokens_in?: number; tokens_out?: number };
+
 /** Data access for one authenticated user. Implementations must never cross user boundaries. */
 export interface UserStore {
   getProfile(): Promise<Profile | null>;
@@ -10,7 +12,7 @@ export interface UserStore {
   renameConversation(id: string, title: string): Promise<Conversation | null>;
   deleteConversation(id: string): Promise<boolean>;
   listMessages(conversationId: string): Promise<Message[]>;
-  addMessage(input: { conversation_id: string; role: Message['role']; content: string }): Promise<Message>;
+  addMessage(input: NewMessage): Promise<Message>;
   audit(action: string, metadata?: Record<string, unknown>): Promise<void>;
 }
 

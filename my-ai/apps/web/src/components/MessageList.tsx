@@ -5,10 +5,13 @@ import { Logo } from './Logo';
 import { Volume2 } from 'lucide-react';
 import { useVoice } from '../auth/VoiceProvider';
 
-export function MessageList({ messages }: { messages: Message[] }) {
+export type UiMessage = Message & { streaming?: boolean; provider?: string | null; model?: string | null };
+
+export function MessageList({ messages }: { messages: UiMessage[] }) {
   const end = useRef<HTMLDivElement>(null);
   const voice = useVoice();
-  useEffect(() => { end.current?.scrollIntoView?.({ behavior: 'smooth', block: 'end' }); }, [messages.length]);
+  const tail = messages[messages.length - 1]?.content.length ?? 0;
+  useEffect(() => { end.current?.scrollIntoView?.({ behavior: 'auto', block: 'end' }); }, [messages.length, tail]);
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6 px-4 py-6">
       {messages.map((m) =>
@@ -20,8 +23,10 @@ export function MessageList({ messages }: { messages: Message[] }) {
           <div key={m.id} className="flex animate-pop gap-3">
             <Logo size={28} />
             <div className="min-w-0 flex-1">
-              <Markdown text={m.content} />
-              {voice.ready && !voice.disabled && (
+              {m.content ? <Markdown text={m.content} /> : <span className="inline-flex gap-1 py-2" aria-label="Thinking">{[0, 1, 2].map((i) => <span key={i} className="h-2 w-2 animate-bounce rounded-full bg-brand-500" style={{ animationDelay: `${i * 0.15}s` }} />)}</span>}
+              {m.streaming && m.content && <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse bg-brand-500 align-middle" />}
+              {!m.streaming && m.model && <div className="mt-1 text-[11px] opacity-40">{m.model}</div>}
+              {!m.streaming && voice.ready && !voice.disabled && (
                 <button aria-label="Read aloud" onClick={() => voice.speak(m.content)} className="mt-1 rounded-md p-1 opacity-50 hover:bg-zinc-100 hover:opacity-100 dark:hover:bg-white/10"><Volume2 size={14} /></button>
               )}
             </div>

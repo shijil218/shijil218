@@ -11,10 +11,17 @@ import type { Authenticator, StoreFactory } from './store/types.js';
 import type { VoiceStore } from './voice/store.js';
 import type { Registry } from './voice/engine.js';
 import { voiceRouter } from './voice/routes.js';
+import type { AiStore } from './ai/store.js';
+import type { AiEnv, AiRegistry } from './ai/service.js';
+import { aiRouter } from './ai/routes.js';
+import { AiError } from './ai/types.js';
 
-export type Deps = { config: Pick<Config, 'corsOrigins'>; authenticate: Authenticator; storeFor: StoreFactory; voice?: { store: VoiceStore; registry: Registry } };
+export type Deps = { config: Pick<Config, 'corsOrigins'>; authenticate: Authenticator; storeFor: StoreFactory; voice?: { store: VoiceStore; registry: Registry }; ai?: { store: AiStore; registry: AiRegistry; env: AiEnv; contextBudget?: number } };
 
-export function createApp({ config, authenticate, storeFor, voice }: Deps) {
+const disabledAi: express.RequestHandler = (req, res, next) =>
+  /^\/ai(\/|$)|^\/conversations\/[^/]+\/chat$/.test(req.path) ? void res.status(503).json({ error: 'AI is disabled: set SUPABASE_SERVICE_ROLE_KEY on the server.', code: 'ai_disabled' }) : next();
+
+export function createApp({ config, authenticate, storeFor, voice, ai }: Deps) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
@@ -36,6 +43,7 @@ export function createApp({ config, authenticate, storeFor, voice }: Deps) {
   app.get('/health', (_req, res) => res.json({ ok: true }));
   const auth = requireAuth(authenticate, storeFor);
   app.use('/api/voice', auth, voice ? voiceRouter(voice) : (_req, res) => res.status(503).json({ error: 'Voice engine is disabled: set SUPABASE_SERVICE_ROLE_KEY on the server.', code: 'voice_disabled' }));
+  app.use('/api', auth, ai ? aiRouter(ai) : disabledAi);
   app.use('/api', auth, apiRouter());
 
   app.use((_req, res) => res.status(404).json({ error: 'Not found' }));
@@ -44,6 +52,7 @@ export function createApp({ config, authenticate, storeFor, voice }: Deps) {
     if (err instanceof ZodError) {
       return res.status(400).json({ error: 'Invalid request', details: err.issues.map((i) => ({ path: i.path.join('.'), message: i.message })) });
     }
+    if (err instanceof AiError) return res.status(err.status).json({ error: err.message, code: err.code });
     if (err?.type === 'entity.parse.failed') return res.status(400).json({ error: 'Malformed JSON' });
     if (err?.name === 'MulterError') return res.status(400).json({ error: `Upload rejected: ${err.message}` });
     if (err?.message === 'Origin not allowed') return res.status(403).json({ error: err.message });
