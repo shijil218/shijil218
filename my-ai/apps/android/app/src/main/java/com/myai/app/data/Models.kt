@@ -119,3 +119,12 @@ class SpokenAudio(val bytes: ByteArray, val provider: String, val language: Stri
 )
 @Serializable data class MemoryList(val memories: List<MemoryNote> = emptyList(), val enabled: Boolean = true, @SerialName("auto_save") val autoSave: Boolean = true, val limit: Int = 200)
 @Serializable data class MemoryOne(val memory: MemoryNote, val duplicate: Boolean = false)
+
+// ───────── Devices / profile ─────────
+@Serializable data class Device(val id: String, val name: String, val platform: String = "other",
+    @SerialName("last_seen_at") val lastSeenAt: String = "", @SerialName("created_at") val createdAt: String = "")
+@Serializable data class DevicesResp(val devices: List<Device> = emptyList())
+@Serializable data class DeviceOne(val device: Device)
+@Serializable data class SignOutOthersResp(val removed: Int = 0)
+@Serializable data class ProfileLite(val theme: String = "system")
+@Serializable data class MeResp(val profile: ProfileLite = ProfileLite())

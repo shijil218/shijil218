@@ -17,7 +17,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-enum class Screen { Chat, Voice, Ai, Usage, Memory }
+enum class Screen { Chat, Voice, Ai, Usage, Memory, Devices }
 enum class Conv { Off, Starting, Listening, Hearing, Transcribing, Thinking, Speaking, Denied, Error }
 data class ConvUi(val state: Conv = Conv.Off, val heard: String? = null, val error: String? = null) {
     val active get() = state != Conv.Off && state != Conv.Denied && state != Conv.Error
@@ -38,6 +38,7 @@ data class UiState(
     val memNote: String? = null, val memWarn: Boolean = false,
 )
 
+data class DevUi(val loaded: Boolean = false, val devices: List<Device> = emptyList(), val thisId: String? = null, val error: String? = null, val info: String? = null)
 data class MemUi(val loaded: Boolean = false, val notes: List<MemoryNote> = emptyList(), val enabled: Boolean = true, val autoSave: Boolean = true, val limit: Int = 200, val error: String? = null, val info: String? = null)
 
 data class AiUi(
@@ -65,6 +66,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     val ai: StateFlow<AiUi> = _ai
     private val _voice = MutableStateFlow(VoiceUi())
     val voice: StateFlow<VoiceUi> = _voice
+    private val _dev = MutableStateFlow(DevUi())
+    val dev: StateFlow<DevUi> = _dev
+    private val _theme = MutableStateFlow("system")
+    val theme: StateFlow<String> = _theme   // follows the account's theme setting (synced from other devices)
     private val _mem = MutableStateFlow(MemUi())
     val mem: StateFlow<MemUi> = _mem
     private val _conv = MutableStateFlow(ConvUi())
@@ -82,7 +87,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
     fun go(s: Screen) {
         _ui.update { it.copy(screen = s) }
-        when (s) { Screen.Voice -> loadVoice(); Screen.Ai -> loadAi(); Screen.Usage -> loadUsage(); Screen.Memory -> loadMemory(); Screen.Chat -> {} }
+        when (s) { Screen.Voice -> loadVoice(); Screen.Ai -> loadAi(); Screen.Usage -> loadUsage(); Screen.Memory -> loadMemory(); Screen.Devices -> loadDevices(); Screen.Chat -> {} }
     }
 
     // ───────── conversations ─────────
@@ -104,6 +109,29 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
     fun rename(id: String, title: String) = guarded { repo.rename(id, title.trim()); refreshList(); if (_ui.value.activeId == id) _ui.update { it.copy(title = title.trim()) } }
     fun delete(id: String) = guarded { repo.delete(id); if (_ui.value.activeId == id) newChat(); refreshList() }
+
+    // ───────── devices & cross-device sync ─────────
+    private fun devErr(e: Exception) { _dev.update { it.copy(error = msg(e), info = null) } }
+    private val deviceName get() = deviceLabel(android.os.Build.MANUFACTURER ?: "", android.os.Build.MODEL ?: "")
+    fun registerDevice() = viewModelScope.launch { try { repo.registerDevice(deviceName); _dev.update { it.copy(thisId = repo.deviceId()) } } catch (_: Exception) { /* heartbeat: retried next tick */ } }
+    fun loadDevices() = guarded(onErr = { devErr(it) }) { _dev.update { it.copy(devices = repo.devices(), thisId = repo.deviceId(), loaded = true, error = null) } }
+    fun renameDevice(id: String, name: String) = guarded(onErr = { devErr(it) }) { repo.renameDevice(id, name.trim()); loadDevices() }
+    fun removeDevice(id: String) = guarded(onErr = { devErr(it) }) { repo.removeDevice(id); _dev.update { it.copy(info = "Device removed from the list.") }; loadDevices() }
+    fun signOutOthers() = guarded(onErr = { devErr(it) }) { val n = repo.signOutOthers(); _dev.update { it.copy(info = "Signed out $n other device${if (n == 1) "" else "s"}.", error = null) }; loadDevices() }
+
+    /** Pulls changes made on other devices. Quiet (errors ignored); skipped while this device is generating or in a live conversation. */
+    fun syncOnce() = viewModelScope.launch {
+        if (repo.session.value == null) return@launch
+        try {
+            _theme.value = repo.theme()
+            if (_ui.value.streaming || _conv.value.active) return@launch
+            _ui.update { it.copy(conversations = repo.conversations(it.query)) }
+            val id = _ui.value.activeId ?: return@launch
+            val r = repo.conversation(id)
+            if (_ui.value.activeId == id && !_ui.value.streaming && conversationChanged(_ui.value.messages, r.messages))
+                _ui.update { it.copy(messages = r.messages, title = r.conversation.title) }
+        } catch (e: CancellationException) { throw e } catch (_: Exception) { }
+    }
 
     // ───────── memory ─────────
     private fun memErr(e: Exception) { _mem.update { it.copy(error = msg(e), info = null) } }
@@ -322,7 +350,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
     fun signIn(email: String, pw: String, onError: (String) -> Unit) = guarded(onErr = { onError(msg(it)) }) { repo.signIn(email, pw) }
     fun signUp(email: String, pw: String, onResult: (SignUpResult) -> Unit, onError: (String) -> Unit) = guarded(onErr = { onError(msg(it)) }) { onResult(repo.signUp(email, pw)) }
-    fun signOut() { _mem.value = MemUi(); stopConversation(); stopGenerating(); player.stop(); repo.signOut(); _ui.value = UiState(); _ai.value = AiUi(); _voice.value = VoiceUi() }
+    fun signOut() { _dev.value = DevUi(); _mem.value = MemUi(); stopConversation(); stopGenerating(); player.stop(); repo.signOut(); _ui.value = UiState(); _ai.value = AiUi(); _voice.value = VoiceUi() }
 
     override fun onCleared() { stopConversation(); player.stop() }
 }

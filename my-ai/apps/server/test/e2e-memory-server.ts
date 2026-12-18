@@ -20,6 +20,7 @@ const app = createApp({
   config: { corsOrigins: ['http://localhost:5173'] },
   authenticate: async (t) => (t === 't' ? { id: 'u1', email: 'me@x.dev' } : null),
   storeFor: (_t, u) => db.forUser(u),
+  sessions: { signOutOthers: async () => { console.log('signOutOthers called'); } },
   ai: { store: ai, registry: { anthropic: model, openai: model, gemini: model, custom: model }, env: { keys: { anthropic: 'k' }, defaultModels: { anthropic: 'claude-x' }, allowPrivateCustomUrls: false, encryptionSecret: 'a-long-server-secret' } },
 });
 app.listen(8787, () => console.log('harness on :8787'));

@@ -19,7 +19,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            MyAITheme {
+            val mode by vm.theme.collectAsState()
+            MyAITheme(mode) {
                 val session by vm.session.collectAsState()
                 AppRoot(vm, signedIn = session != null)
             }

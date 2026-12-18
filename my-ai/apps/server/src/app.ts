@@ -8,6 +8,7 @@ import type { Config } from './config.js';
 import { requireAuth } from './middleware/auth.js';
 import { apiRouter } from './routes/api.js';
 import { memoryRouter } from './memory/routes.js';
+import { devicesRouter, type Sessions } from './devices/routes.js';
 import type { Authenticator, StoreFactory } from './store/types.js';
 import type { VoiceStore } from './voice/store.js';
 import type { Registry } from './voice/engine.js';
@@ -18,12 +19,12 @@ import type { AiEnv, AiRegistry } from './ai/service.js';
 import { aiRouter } from './ai/routes.js';
 import { AiError } from './ai/types.js';
 
-export type Deps = { config: Pick<Config, 'corsOrigins'>; authenticate: Authenticator; storeFor: StoreFactory; voice?: { store: VoiceStore; registry: Registry; stt?: SttRegistry }; ai?: { store: AiStore; registry: AiRegistry; env: AiEnv; contextBudget?: number } };
+export type Deps = { config: Pick<Config, 'corsOrigins'>; authenticate: Authenticator; storeFor: StoreFactory; voice?: { store: VoiceStore; registry: Registry; stt?: SttRegistry }; sessions?: Sessions; ai?: { store: AiStore; registry: AiRegistry; env: AiEnv; contextBudget?: number } };
 
 const disabledAi: express.RequestHandler = (req, res, next) =>
   /^\/ai(\/|$)|^\/conversations\/[^/]+\/chat$/.test(req.path) ? void res.status(503).json({ error: 'AI is disabled: set SUPABASE_SERVICE_ROLE_KEY on the server.', code: 'ai_disabled' }) : next();
 
-export function createApp({ config, authenticate, storeFor, voice, ai }: Deps) {
+export function createApp({ config, authenticate, storeFor, voice, ai, sessions }: Deps) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
@@ -46,6 +47,7 @@ export function createApp({ config, authenticate, storeFor, voice, ai }: Deps) {
   const auth = requireAuth(authenticate, storeFor);
   app.use('/api/voice', auth, voice ? voiceRouter(voice) : (_req, res) => res.status(503).json({ error: 'Voice engine is disabled: set SUPABASE_SERVICE_ROLE_KEY on the server.', code: 'voice_disabled' }));
   app.use('/api/memory', auth, memoryRouter());
+  app.use('/api/devices', auth, devicesRouter({ sessions }));
   app.use('/api', auth, ai ? aiRouter(ai) : disabledAi);
   app.use('/api', auth, apiRouter());
 

@@ -6,6 +6,7 @@ declare module 'express-serve-static-core' {
   interface Request {
     user?: AuthUser;
     store?: UserStore;
+    token?: string;
   }
 }
 
@@ -18,6 +19,7 @@ export function requireAuth(authenticate: Authenticator, storeFor: StoreFactory)
       const user = await authenticate(match[1]!);
       if (!user) return res.status(401).json({ error: 'Invalid or expired token' });
       req.user = user;
+      req.token = match[1]!;
       req.store = storeFor(match[1]!, user.id);
       next();
     } catch (err) {

@@ -4,6 +4,9 @@ import { AuthProvider, useAuth } from './auth/AuthProvider';
 import { isConfigured } from './lib/env';
 import { api } from './lib/api';
 import { applyTheme, currentTheme } from './lib/theme';
+import { devicesApi } from './lib/devicesApi';
+import { usePolling, useOnline } from './lib/sync';
+import { DevicesPage } from './pages/Devices';
 import type { Conversation } from './lib/types';
 import { Login } from './pages/Login';
 import { Chat } from './pages/Chat';
@@ -33,6 +36,13 @@ function Shell() {
 
   useEffect(() => { const t = setTimeout(refresh, query ? 250 : 0); return () => clearTimeout(t); }, [refresh, query]);
 
+  // ── cross-device sync ──
+  const online = useOnline();
+  usePolling(refresh, 12_000);                                   // chats created/renamed/deleted on other devices
+  usePolling(() => { void devicesApi.register().catch(() => {}); }, 5 * 60_000);  // "last seen" heartbeat
+  useEffect(() => { void devicesApi.register().catch(() => {}); }, []);
+  useEffect(() => { api.me().then((r) => applyTheme(r.profile.theme)).catch(() => {}); }, []); // theme follows the account, not just this browser
+
   return (
     <div className="flex h-full">
       {menu && <div className="fixed inset-0 z-30 bg-black/50 md:hidden" onClick={() => setMenu(false)} />}
@@ -46,6 +56,7 @@ function Shell() {
         />
       </aside>
       <main className="min-w-0 flex-1">
+        {!online && <p role="status" data-testid="offline" className="bg-amber-500/15 px-3 py-1.5 text-center text-xs text-amber-700 dark:text-amber-300">You’re offline. Reconnect to send messages — everything will sync automatically.</p>}
         {err && <p role="alert" className="bg-red-500/10 px-3 py-1.5 text-center text-xs text-red-500">{err}</p>}
         <Outlet context={{ refresh, openMenu: () => setMenu(true) } satisfies ShellCtx} />
       </main>
@@ -66,6 +77,7 @@ function Gate() {
         <Route path="ai" element={<AiSettings />} />
         <Route path="usage" element={<Usage />} />
         <Route path="memory" element={<MemoryPage />} />
+        <Route path="devices" element={<DevicesPage />} />
         {/* One splat route for "/" and "/c/:id": the first message flips / → /c/:id and must not remount Chat (it would kill a live voice conversation). */}
         <Route path="*" element={<Chat />} />
       </Route>

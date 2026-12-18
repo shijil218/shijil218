@@ -30,6 +30,7 @@ import com.myai.app.*
 import com.myai.app.data.Conversation
 import com.myai.app.data.Message
 import com.myai.app.data.Speak
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
 
 private val SUGGESTIONS = listOf("Explain how voice cloning works", "മലയാളത്തിൽ ഒരു ചെറുകഥ എഴുതൂ", "Help me plan my week", "Debug my Python code")
@@ -38,7 +39,10 @@ private val SUGGESTIONS = listOf("Explain how voice cloning works", "മലയ�
 fun AppRoot(vm: ChatViewModel, signedIn: Boolean) {
     if (!signedIn) { LoginScreen(vm.endpoints.configured, vm::signIn, vm::signUp); return }
     val ui by vm.ui.collectAsState()
-    LaunchedEffect(Unit) { vm.refreshList(); vm.loadAi(); vm.loadVoice() }
+    LaunchedEffect(Unit) { vm.refreshList(); vm.loadAi(); vm.loadVoice(); vm.registerDevice() }
+    // Cross-device sync while the app is on screen: immediately on return, then every 10 s.
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    LaunchedEffect(owner) { owner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) { var n = 0; while (true) { vm.syncOnce(); if (n++ % 30 == 29) vm.registerDevice(); kotlinx.coroutines.delay(10_000) } } }
     BackHandler(enabled = ui.screen != Screen.Chat) { vm.go(Screen.Chat) }
     when (ui.screen) {
         Screen.Chat -> HomeScreen(vm)
@@ -46,6 +50,7 @@ fun AppRoot(vm: ChatViewModel, signedIn: Boolean) {
         Screen.Ai -> AiSettingsScreen(vm)
         Screen.Usage -> UsageScreen(vm)
         Screen.Memory -> MemoryScreen(vm)
+        Screen.Devices -> DevicesScreen(vm)
     }
 }
 
@@ -211,6 +216,7 @@ private fun DrawerContent(ui: UiState, vm: ChatViewModel, close: () -> Unit) {
         }
         HorizontalDivider(Modifier.padding(vertical = 4.dp))
         NavItem(Icons.Default.Memory, "AI models & keys") { vm.go(Screen.Ai); close() }
+        NavItem(Icons.Default.Devices, "Devices") { vm.go(Screen.Devices); close() }
         NavItem(Icons.Default.Psychology, "Memory") { vm.go(Screen.Memory); close() }
         NavItem(Icons.Default.BarChart, "Usage") { vm.go(Screen.Usage); close() }
         NavItem(Icons.Default.GraphicEq, "Voice Studio") { vm.go(Screen.Voice); close() }

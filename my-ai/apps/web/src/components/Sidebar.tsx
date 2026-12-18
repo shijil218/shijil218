@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { NavLink } from 'react-router-dom';
-import { AudioLines, BarChart3, Brain, Check, Cpu, MessageSquare, Pencil, Plus, Search, Trash2, User, X, LogOut } from 'lucide-react';
+import { AudioLines, BarChart3, Brain, Laptop, Check, Cpu, MessageSquare, Pencil, Plus, Search, Trash2, User, X, LogOut } from 'lucide-react';
 import type { Conversation } from '../lib/types';
 import { Logo } from './Logo';
 
@@ -81,6 +81,9 @@ export function Sidebar(p: Props) {
         </NavLink>
         <NavLink to="/voice" onClick={p.onNavigate} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-zinc-100 dark:hover:bg-white/5">
           <AudioLines size={14} /> Voice Studio
+        </NavLink>
+        <NavLink to="/devices" onClick={p.onNavigate} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-zinc-100 dark:hover:bg-white/5">
+          <Laptop size={14} /> Devices
         </NavLink>
         <NavLink to="/profile" onClick={p.onNavigate} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-zinc-100 dark:hover:bg-white/5">
           <User size={14} /> <span className="truncate">{p.email ?? 'Profile'}</span>

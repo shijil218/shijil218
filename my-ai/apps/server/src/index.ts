@@ -6,6 +6,7 @@ import { buildRegistry } from './voice/providers/index.js';
 import { buildSttRegistry } from './voice/stt/providers.js';
 import { supabaseAiStore } from './ai/store.js';
 import { buildAiRegistry } from './ai/providers/index.js';
+import { supabaseSessions } from './devices/sessions.js';
 import { supabaseAuthenticator, supabaseStoreFactory } from './store/supabase.js';
 
 const config = loadConfig();
@@ -16,6 +17,7 @@ const app = createApp({
   config,
   ai: aiStore ? { store: aiStore, registry: buildAiRegistry(), env: config.ai } : undefined,
   voice: voiceStore ? { store: voiceStore, registry: buildRegistry(config), stt: buildSttRegistry(config) } : undefined,
+  sessions: supabaseSessions(config),
   authenticate: supabaseAuthenticator(config),
   storeFor: supabaseStoreFactory(config),
 });

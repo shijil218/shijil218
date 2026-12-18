@@ -180,6 +180,22 @@ class Repository(
         }
     }
 
+    // ───────── devices & profile ─────────
+    fun deviceId(): String? = store.deviceId()
+    suspend fun devices() = AppJson.decodeFromString(DevicesResp.serializer(), api("GET", "/devices")).devices
+    /** Idempotent: refreshes this device's "last seen", or (re)creates it if the server no longer knows the saved id. */
+    suspend fun registerDevice(name: String) {
+        val saved = store.deviceId()
+        val r = AppJson.decodeFromString(DeviceOne.serializer(), api("POST", "/devices/register", buildJsonObject {
+            saved?.let { put("id", it) }; put("name", name); put("platform", "android") }.toString()))
+        if (r.device.id != saved) store.saveDeviceId(r.device.id)
+    }
+    suspend fun renameDevice(id: String, name: String) { api("PATCH", "/devices/$id", buildJsonObject { put("name", name) }.toString()) }
+    suspend fun removeDevice(id: String) { api("DELETE", "/devices/$id") }
+    suspend fun signOutOthers(): Int = AppJson.decodeFromString(SignOutOthersResp.serializer(),
+        api("POST", "/devices/sign-out-others", buildJsonObject { store.deviceId()?.let { put("keep_device_id", it) } }.toString())).removed
+    suspend fun theme(): String = AppJson.decodeFromString(MeResp.serializer(), api("GET", "/me")).profile.theme
+
     // ───────── memory ─────────
     suspend fun memories() = AppJson.decodeFromString(MemoryList.serializer(), api("GET", "/memory"))
     suspend fun addMemory(content: String, category: String = "other", fromMessage: Boolean = false, conversationId: String? = null) =

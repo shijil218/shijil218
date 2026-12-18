@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { NewMessage, UserStore } from './types.js';
 import type { Conversation, Message, Profile, ProfilePatch } from '../types.js';
+import type { Device } from '../devices/routes.js';
 import { MEMORY_LIMIT, type Memory, type MemoryPatch, type NewMemory } from '../memory/types.js';
 
 /** In-memory store used by tests only. Enforces per-user isolation like RLS does. */
@@ -8,6 +9,7 @@ export class MemoryDb {
   profiles = new Map<string, Profile>();
   conversations = new Map<string, Conversation & { user_id: string }>();
   messages: (Message & { user_id: string })[] = [];
+  devices: (Device & { user_id: string })[] = [];
   memories: (Memory & { user_id: string })[] = [];
   audits: { user_id: string; action: string; metadata: Record<string, unknown> }[] = [];
   forUser(userId: string): UserStore {
@@ -82,6 +84,13 @@ class MemoryUserStore implements UserStore {
     const { user_id: _u, ...rest } = m;
     return rest;
   }
+  private devs() { return this.db.devices.filter((d) => d.user_id === this.uid); }
+  private stripDev(d: Device & { user_id: string }): Device { const { user_id: _u, ...r } = d; return r; }
+  async listDevices() { return this.devs().sort((a, b) => b.last_seen_at.localeCompare(a.last_seen_at)).map((d) => this.stripDev(d)); }
+  async createDevice(i: { name: string; platform: Device['platform'] }) { const now = new Date().toISOString(); const d = { id: randomUUID(), user_id: this.uid, name: i.name, platform: i.platform, last_seen_at: now, created_at: now }; this.db.devices.push(d); return this.stripDev(d); }
+  async touchDevice(id: string, name: string) { const d = this.devs().find((x) => x.id === id); if (!d) return null; d.last_seen_at = new Date().toISOString(); d.name = name; return this.stripDev(d); }
+  async renameDevice(id: string, name: string) { const d = this.devs().find((x) => x.id === id); if (!d) return null; d.name = name; return this.stripDev(d); }
+  async deleteDevice(id: string) { const n = this.db.devices.length; this.db.devices = this.db.devices.filter((d) => !(d.id === id && d.user_id === this.uid)); return this.db.devices.length < n; }
   private mems() { return this.db.memories.filter((m) => m.user_id === this.uid); }
   private stripMem(m: Memory & { user_id: string }): Memory { const { user_id: _u, ...r } = m; return r; }
   async listMemories() { return this.mems().sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updated_at.localeCompare(a.updated_at)).map((m) => this.stripMem(m)); }

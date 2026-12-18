@@ -200,3 +200,33 @@ end $$;
 reset role;
 select 'memory: '||name, case when ok then 'PASS' else 'FAIL' end from mres order by 1;
 select case when bool_and(ok) then 'MEMORY ALL PASS' else 'MEMORY FAILURES' end from mres;
+
+-- ───────── Devices (0001) ─────────
+\echo '--- devices ---'
+create temp table dres(name text, ok boolean);
+grant all on dres to public;
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-00000000000a',false);
+insert into public.devices(name, platform) values ('Alice phone','android');
+do $$ begin
+  insert into dres values ('owner sees own device', (select count(*) from public.devices) = 1);
+  begin insert into public.devices(name, platform) values ('x','toaster'); insert into dres values ('platform constrained', false);
+  exception when check_violation then insert into dres values ('platform constrained', true); end;
+  begin insert into public.devices(user_id, name, platform) values ('00000000-0000-0000-0000-00000000000b','planted','web'); insert into dres values ('cannot register for another user', false);
+  exception when insufficient_privilege or check_violation then insert into dres values ('cannot register for another user', true); end;
+end $$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-00000000000b',false);
+do $$ declare n int; begin
+  insert into dres values ('other user sees no devices', (select count(*) from public.devices) = 0);
+  update public.devices set name='hijack'; get diagnostics n = row_count; insert into dres values ('other user cannot rename', n = 0);
+  delete from public.devices; get diagnostics n = row_count; insert into dres values ('other user cannot delete', n = 0);
+end $$;
+reset role;
+set role anon;
+do $$ begin
+  begin perform 1 from public.devices; insert into dres values ('anon has no access to devices', false);
+  exception when insufficient_privilege then insert into dres values ('anon has no access to devices', true); end;
+end $$;
+reset role;
+select 'devices: '||name, case when ok then 'PASS' else 'FAIL' end from dres order by 1;
+select case when bool_and(ok) then 'DEVICES ALL PASS' else 'DEVICES FAILURES' end from dres;

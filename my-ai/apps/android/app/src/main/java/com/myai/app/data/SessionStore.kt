@@ -10,6 +10,8 @@ interface SessionStore {
     fun load(): AuthSession?
     fun save(s: AuthSession)
     fun clear()
+    fun deviceId(): String?
+    fun saveDeviceId(id: String)
 }
 
 class EncryptedSessionStore(context: Context) : SessionStore {
@@ -29,7 +31,9 @@ class EncryptedSessionStore(context: Context) : SessionStore {
         prefs.edit().putString("access", s.accessToken).putString("refresh", s.refreshToken)
             .putString("uid", s.user?.id).putString("email", s.user?.email).apply()
     }
-    override fun clear() { prefs.edit().clear().apply() }
+    override fun clear() { prefs.edit().remove("access").remove("refresh").remove("uid").remove("email").apply() } // device id survives sign-out so "this device" stays stable
+    override fun deviceId(): String? = prefs.getString("device", null)
+    override fun saveDeviceId(id: String) { prefs.edit().putString("device", id).apply() }
 }
 
 class MemorySessionStore : SessionStore {
@@ -37,4 +41,7 @@ class MemorySessionStore : SessionStore {
     override fun load() = s
     override fun save(s: AuthSession) { this.s = s }
     override fun clear() { s = null }
+    private var dev: String? = null
+    override fun deviceId() = dev
+    override fun saveDeviceId(id: String) { dev = id }
 }

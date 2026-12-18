@@ -13,6 +13,7 @@ import { ModelSelector } from '../components/ModelSelector';
 import { useVoice } from '../auth/VoiceProvider';
 import { ConversationBar } from '../components/ConversationBar';
 import { useConversation } from '../lib/useConversation';
+import { conversationChanged, usePolling } from '../lib/sync';
 import type { ShellCtx } from '../App';
 
 const SUGGESTIONS = ['Explain how voice cloning works', 'മലയാളത്തിൽ ഒരു ചെറുകഥ എഴുതൂ', 'Help me plan my week', 'Debug my Python code'];
@@ -94,6 +95,16 @@ export function Chat() {
     stopSpeaking: () => voice.stop(),
     cancelReply: () => abort.current?.abort(),
   }, voice.prefs?.push_to_talk ?? false);
+  // Pick up messages sent from another device. Skipped while this device is generating or in a live voice conversation.
+  usePolling(() => {
+    if (!id || streaming || conv.state !== 'off') return;
+    const target = id;
+    api.getConversation(target).then((r) => {
+      if (currentId.current !== target || abort.current) return;
+      setTitle(r.conversation.title);
+      setMessages((cur) => (conversationChanged(cur, r.messages) ? r.messages : cur));
+    }).catch(() => {});
+  }, 8_000, !!id);
   const sttReady = voice.providers.some((p) => p.capabilities.stt);
   const convUnavailable = voice.disabled ? 'Voice engine is not set up on the server.' : !voice.ready ? 'Loading voice…' : !sttReady ? 'Speech recognition needs an ElevenLabs, OpenAI or Google key on the server.' : null;
 

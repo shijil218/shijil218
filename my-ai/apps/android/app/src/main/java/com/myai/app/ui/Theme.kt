@@ -25,6 +25,8 @@ private val Light = lightColorScheme(
 )
 
 @Composable
-fun MyAITheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Dark else Light, content = content)
+/** @param mode the account's theme setting: "system" | "light" | "dark" */
+fun MyAITheme(mode: String = "system", content: @Composable () -> Unit) {
+    val dark = when (mode) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() }
+    MaterialTheme(colorScheme = if (dark) Dark else Light, content = content)
 }

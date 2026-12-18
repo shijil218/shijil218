@@ -2,10 +2,12 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Config } from '../config.js';
 import type { Authenticator, NewMessage, StoreFactory, UserStore } from './types.js';
 import type { Conversation, Message, Profile, ProfilePatch } from '../types.js';
+import type { Device } from '../devices/routes.js';
 import type { Memory, MemoryPatch, NewMemory } from '../memory/types.js';
 
 const CONV_COLS = 'id,title,is_private,created_at,updated_at';
 const MSG_COLS = 'id,conversation_id,role,content,created_at,provider,model';
+const DEV_COLS = 'id,name,platform,last_seen_at,created_at';
 const MEM_COLS = 'id,content,category,pinned,source,source_conversation_id,created_at,updated_at';
 const PROFILE_COLS =
   'id,display_name,theme,chat_language,voice_input_language,speak_language,memory_enabled,memory_auto_save,private_mode';
@@ -96,6 +98,31 @@ class SupabaseUserStore implements UserStore {
       .from('messages').insert({ ...input, user_id: this.userId }).select(MSG_COLS).single();
     if (error) fail(error, 'addMessage');
     return data as Message;
+  }
+  async listDevices() {
+    const { data, error } = await this.db.from('devices').select(DEV_COLS).order('last_seen_at', { ascending: false }).limit(100);
+    if (error) fail(error, 'listDevices');
+    return (data ?? []) as Device[];
+  }
+  async createDevice(i: { name: string; platform: Device['platform'] }) {
+    const { data, error } = await this.db.from('devices').insert({ user_id: this.userId, name: i.name, platform: i.platform }).select(DEV_COLS).single();
+    if (error) fail(error, 'createDevice');
+    return data as Device;
+  }
+  async touchDevice(id: string, name: string) {
+    const { data, error } = await this.db.from('devices').update({ last_seen_at: new Date().toISOString(), name }).eq('id', id).select(DEV_COLS).maybeSingle();
+    if (error) fail(error, 'touchDevice');
+    return (data as Device | null) ?? null;
+  }
+  async renameDevice(id: string, name: string) {
+    const { data, error } = await this.db.from('devices').update({ name }).eq('id', id).select(DEV_COLS).maybeSingle();
+    if (error) fail(error, 'renameDevice');
+    return (data as Device | null) ?? null;
+  }
+  async deleteDevice(id: string) {
+    const { data, error } = await this.db.from('devices').delete().eq('id', id).select('id');
+    if (error) fail(error, 'deleteDevice');
+    return (data?.length ?? 0) > 0;
   }
   async listMemories() {
     const { data, error } = await this.db.from('memories').select(MEM_COLS).order('pinned', { ascending: false }).order('updated_at', { ascending: false }).limit(200);
