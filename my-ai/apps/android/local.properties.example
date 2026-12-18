@@ -1,0 +1,6 @@
+# Copy to local.properties (git-ignored). Only PUBLIC values belong here — never an AI/voice provider key.
+sdk.dir=/path/to/Android/Sdk
+SUPABASE_URL=https://YOUR-PROJECT.supabase.co
+SUPABASE_ANON_KEY=YOUR-ANON-KEY
+# 10.0.2.2 is the host machine as seen from the Android emulator. Use your deployed HTTPS URL on a real device.
+API_URL=http://10.0.2.2:8787
