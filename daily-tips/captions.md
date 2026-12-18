@@ -190,3 +190,50 @@ Laptop repair-നും battery-ക്കും ഞങ്ങളെ വിളി�
 📞 +91 94475 40218 (WhatsApp) · 🌐 www.kannurcomputers.com
 📍 Chakkarakal Bus Stand, Near Sana Fancy, Kannur
 #kannur #chakkarakal #laptopcharger #laptoptips #laptoprepair #malayalamtechtips #kannurcomputers
+
+---
+
+## Day 5
+
+### Tip 21 · Two windows side by side (tip-21-snap-windows.mp4)
+രണ്ട് windows മാറി മാറി നോക്കി മടുത്തോ? 🪟↔️🪟
+Win + ← അമർത്തൂ → window ഇടത് പകുതിയിലേക്ക് → വലത് വശത്ത് രണ്ടാമത്തേത് select ചെയ്യൂ. രണ്ടും ഒരുമിച്ച് കാണാം ✅
+Office-ലെ friend-നെ tag ചെയ്യൂ 👇
+📞 +91 94475 40218 (WhatsApp) · 🌐 www.kannurcomputers.com
+📍 Chakkarakal Bus Stand, Near Sana Fancy, Kannur
+#kannur #windowstips #keyboardshortcuts #productivity #malayalamtechtips #kannurcomputers
+
+### Tip 22 · Text too small (tip-22-browser-zoom.mp4)
+Website-ലെ അക്ഷരങ്ങൾ വായിക്കാൻ പറ്റാത്തത്ര ചെറുതാണോ? 🔍
+Ctrl + (+) വലുതാക്കാൻ · Ctrl + (−) ചെറുതാക്കാൻ · Ctrl + 0 പഴയ size-ലേക്ക് ✅
+വീട്ടിലെ അച്ഛനും അമ്മയ്ക്കും share ചെയ്യൂ 👨‍👩‍👧
+📞 +91 94475 40218 (WhatsApp) · 🌐 www.kannurcomputers.com
+📍 Chakkarakal Bus Stand, Near Sana Fancy, Kannur
+#kannur #techtips #browsertips #keyboardshortcuts #malayalamtechtips #kannurcomputers
+
+### Tip 23 · Strong passwords (tip-23-strong-password.mp4)
+എല്ലാ account-നും ഒരേ password ആണോ? ഒന്ന് പോയാൽ എല്ലാം പോകും! 🔐
+❌ പേര്, ജനനത്തീയതി, phone number വേണ്ട
+✅ 3–4 വാക്കുകളും numbers-ഉം ചേർത്ത് നീളമുള്ള password
+✅ ഓരോ account-നും വേറെ password, ഓർക്കാൻ Google Password Manager
+Save ചെയ്ത് വെക്കൂ 🔖
+📞 +91 94475 40218 (WhatsApp) · 🌐 www.kannurcomputers.com
+📍 Chakkarakal Bus Stand, Near Sana Fancy, Kannur
+#kannur #kerala #passwordsafety #cybersecurity #onlinesafety #malayalamtechtips #kannurcomputers
+
+### Tip 24 · Clean your screen safely (tip-24-screen-cleaning.mp4)
+Laptop screen tissue കൊണ്ട് തുടയ്ക്കുകയാണോ? Screen പോറും! 😬
+✅ ആദ്യം laptop off ചെയ്യൂ
+✅ Microfiber cloth കൊണ്ട്, അമർത്താതെ തുടയ്ക്കൂ
+✅ കറ പോകുന്നില്ലെങ്കിൽ cloth അല്പം നനയ്ക്കൂ, screen-ൽ നേരിട്ട് spray ചെയ്യരുത്!
+Screen പൊട്ടിയോ, lines വന്നോ? Display replacement-ന് വിളിക്കൂ!
+📞 +91 94475 40218 (WhatsApp) · 🌐 www.kannurcomputers.com
+📍 Chakkarakal Bus Stand, Near Sana Fancy, Kannur
+#kannur #chakkarakal #laptopcleaning #laptopscreen #laptoptips #malayalamtechtips #kannurcomputers
+
+### Tip 25 · Find a word on any page (tip-25-find-in-page.mp4)
+നീണ്ട page-ലോ PDF-ലോ ഒരു വാക്ക് കണ്ടുപിടിക്കാൻ മുഴുവൻ വായിക്കുകയാണോ? 📄👀
+Ctrl + F → വാക്ക് type ചെയ്യൂ → എല്ലായിടത്തും highlight ആകും. Enter = അടുത്തത്. Browser, Word, PDF എല്ലാത്തിലും ✅
+📞 +91 94475 40218 (WhatsApp) · 🌐 www.kannurcomputers.com
+📍 Chakkarakal Bus Stand, Near Sana Fancy, Kannur
+#kannur #techtips #keyboardshortcuts #studenttips #malayalamtechtips #kannurcomputers
