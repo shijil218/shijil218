@@ -1,0 +1,39 @@
+# Setup (Phase 1)
+
+## Costs
+Everything in Phase 1 runs on **free tiers**: Supabase (free plan: 500 MB DB, 50k MAU) and any static/Node host.
+Later phases need paid or metered services (LLM API keys, speech and voice-cloning providers) — each will be flagged
+before it is integrated.
+
+## 1. Supabase
+1. Create a project at supabase.com.
+2. SQL Editor → run `supabase/migrations/0001_foundation.sql`.
+3. Authentication → Providers: Email enabled. (Optional: disable "Confirm email" for local testing.)
+4. Authentication → URL Configuration: add `http://localhost:5173` as a redirect URL.
+5. Settings → API: copy **Project URL** and the **anon** key. Do not use the service-role key anywhere in Phase 1.
+
+## 2. Backend
+```bash
+cp apps/server/.env.example apps/server/.env   # fill SUPABASE_URL, SUPABASE_ANON_KEY
+npm install
+npm run dev:server                              # http://localhost:8787  (GET /health)
+```
+
+## 3. Web
+```bash
+cp apps/web/.env.example apps/web/.env          # fill VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY
+npm run dev:web                                 # http://localhost:5173
+```
+
+## Tests
+```bash
+npm test            # server API tests + web component tests
+npm run typecheck
+npm run test:db     # migrations + RLS on a temporary local Postgres (requires postgres + psql; run as root)
+```
+`test:db` proves isolation between users, forged-owner rejection, append-only audit logs and cascade deletes.
+The Supabase-backed store itself is exercised only against a live project (not in CI here).
+
+## Production notes
+- Set `CORS_ORIGINS` to your real web origin(s). Android/desktop send no Origin and are allowed.
+- Serve the API behind HTTPS. `trust proxy` is set to 1 for rate-limit IP detection.
