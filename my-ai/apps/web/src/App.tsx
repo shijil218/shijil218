@@ -8,6 +8,8 @@ import type { Conversation } from './lib/types';
 import { Login } from './pages/Login';
 import { Chat } from './pages/Chat';
 import { Profile } from './pages/Profile';
+import { VoiceStudio } from './pages/VoiceStudio';
+import { VoiceProvider } from './auth/VoiceProvider';
 import { Sidebar } from './components/Sidebar';
 import { SetupNeeded } from './components/SetupNeeded';
 
@@ -53,14 +55,17 @@ function Gate() {
   if (loading) return <div className="grid h-full place-items-center opacity-60">Loading…</div>;
   if (!session) return <Login />;
   return (
+    <VoiceProvider>
     <Routes>
       <Route element={<Shell />}>
         <Route index element={<Chat key="new" />} />
         <Route path="c/:id" element={<ChatRoute />} />
         <Route path="profile" element={<Profile />} />
+        <Route path="voice" element={<VoiceStudio />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </VoiceProvider>
   );
 }
 const ChatRoute = () => <Chat key={useParams().id} />;

@@ -25,9 +25,9 @@ Supabase URL + anon key.
 | Phase | Scope | State |
 |---|---|---|
 | 1 | Structure, responsive UI, auth, Supabase schema, chat UI + history CRUD/search | ✅ done, tested |
-| 2 | AI providers, streaming, fallback, usage | ⏳ next |
-| 3 | Voice (STT/TTS/VAD/interrupt) | ⏳ |
-| 4 | Voice cloning (consent-based) | ⏳ |
+| 2 | AI providers, streaming, fallback, usage | ⏳ next (blocks live voice chat) |
+| 3 | Voice: **TTS engine + Voice Studio done** (see docs/VOICE.md); STT/VAD/live loop ⏳ | 🟡 partial |
+| 4 | Voice cloning (consent-based) | ✅ built; untested against live ElevenLabs |
 | 5 | Memory | ⏳ |
 | 6 | Android / Windows polish + sync | Android scaffold started |
 | 7 | Tests, deploy, installers | ⏳ |

@@ -74,3 +74,53 @@ insert into results select 'cascade delete', (select count(*) from public.messag
 
 select name, case when ok then 'PASS' else 'FAIL' end from results order by 1;
 select case when bool_and(ok) then 'ALL PASS' else 'FAILURES' end from results;
+
+-- ───────── voice engine (0002) ─────────
+\echo '--- voice engine ---'
+create temp table vres(name text, ok boolean);
+grant all on vres to public;
+insert into public.voice_profiles(user_id,provider,provider_voice_id,name,voice_type,status,is_default)
+  values ('00000000-0000-0000-0000-00000000000a','elevenlabs','vid1','Alice clone','cloned','ready',true);
+insert into public.voice_consent_records(user_id,provider,statement_version,statement_text,attests_own_voice)
+  values ('00000000-0000-0000-0000-00000000000a','elevenlabs','v1','I confirm',true);
+insert into public.voice_preferences(user_id) values ('00000000-0000-0000-0000-00000000000a');
+
+-- consent constraints (as superuser = backend): third-party voice needs name + written authorization
+do $$ begin
+  begin insert into public.voice_consent_records(user_id,provider,statement_version,statement_text,attests_authorization)
+    values ('00000000-0000-0000-0000-00000000000a','elevenlabs','v1','x',true);
+    insert into vres values ('third-party consent needs subject+note', false);
+  exception when check_violation then insert into vres values ('third-party consent needs subject+note', true); end;
+  begin insert into public.voice_consent_records(user_id,provider,statement_version,statement_text)
+    values ('00000000-0000-0000-0000-00000000000a','elevenlabs','v1','x');
+    insert into vres values ('empty attestation rejected', false);
+  exception when check_violation then insert into vres values ('empty attestation rejected', true); end;
+  begin insert into public.voice_profiles(user_id,provider,provider_voice_id,name,voice_type,is_default)
+    values ('00000000-0000-0000-0000-00000000000a','openai','v2','dup default','female',true);
+    insert into vres values ('single default voice', false);
+  exception when unique_violation then insert into vres values ('single default voice', true); end;
+end $$;
+
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-00000000000a',false);
+insert into vres select 'owner reads voice rows',
+  (select count(*) from public.voice_profiles)=1 and (select count(*) from public.voice_consent_records)=1;
+do $$ begin
+  begin insert into public.voice_profiles(user_id,provider,provider_voice_id,name,voice_type,status)
+    values ('00000000-0000-0000-0000-00000000000a','elevenlabs','fake','Forged clone','cloned','ready');
+    insert into vres values ('client cannot forge cloned voice', false);
+  exception when insufficient_privilege then insert into vres values ('client cannot forge cloned voice', true); end;
+  begin delete from public.voice_consent_records; 
+    insert into vres values ('client cannot erase consent', false);
+  exception when insufficient_privilege then insert into vres values ('client cannot erase consent', true); end;
+  begin update public.voice_preferences set mode='cloned';
+    insert into vres values ('client cannot write prefs directly', false);
+  exception when insufficient_privilege then insert into vres values ('client cannot write prefs directly', true); end;
+end $$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-00000000000b',false);
+insert into vres select 'other user sees no voice data',
+  (select count(*) from public.voice_profiles)=0 and (select count(*) from public.voice_consent_records)=0
+  and (select count(*) from public.voice_preferences)=0;
+reset role;
+select 'voice: '||name, case when ok then 'PASS' else 'FAIL' end from vres order by 1;
+select case when bool_and(ok) then 'VOICE ALL PASS' else 'VOICE FAILURES' end from vres;

@@ -5,6 +5,11 @@ const schema = z.object({
   SUPABASE_URL: z.string().url(),
   SUPABASE_ANON_KEY: z.string().min(1),
   CORS_ORIGINS: z.string().default('http://localhost:5173'),
+  SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
+  ELEVENLABS_API_KEY: z.string().optional(),
+  ELEVENLABS_MODEL_ID: z.string().optional(),
+  OPENAI_API_KEY: z.string().optional(),
+  GOOGLE_TTS_API_KEY: z.string().optional(),
 });
 
 export type Config = {
@@ -12,6 +17,7 @@ export type Config = {
   supabaseUrl: string;
   supabaseAnonKey: string;
   corsOrigins: string[];
+  voice: { serviceRoleKey?: string; elevenlabsKey?: string; elevenlabsModel?: string; openaiKey?: string; googleKey?: string };
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -26,5 +32,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     supabaseUrl: e.SUPABASE_URL,
     supabaseAnonKey: e.SUPABASE_ANON_KEY,
     corsOrigins: e.CORS_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean),
+    voice: { serviceRoleKey: e.SUPABASE_SERVICE_ROLE_KEY || undefined, elevenlabsKey: e.ELEVENLABS_API_KEY || undefined, elevenlabsModel: e.ELEVENLABS_MODEL_ID || undefined, openaiKey: e.OPENAI_API_KEY || undefined, googleKey: e.GOOGLE_TTS_API_KEY || undefined },
   };
 }

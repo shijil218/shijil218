@@ -25,6 +25,12 @@ cp apps/web/.env.example apps/web/.env          # fill VITE_SUPABASE_URL / VITE_
 npm run dev:web                                 # http://localhost:5173
 ```
 
+## Voice
+Run `0002_voice_engine.sql`, then follow [VOICE.md](VOICE.md) for provider keys.
+
+## Android
+`cd apps/android && cp local.properties.example local.properties` (set `sdk.dir`, Supabase values, `API_URL`), then `./gradlew :app:assembleDebug` (APK in `app/build/outputs/apk/debug/`) and `./gradlew :app:testDebugUnitTest`. Requires JDK 17 and Android SDK 35.
+
 ## Tests
 ```bash
 npm test            # server API tests + web component tests

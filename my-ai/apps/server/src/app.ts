@@ -8,10 +8,13 @@ import type { Config } from './config.js';
 import { requireAuth } from './middleware/auth.js';
 import { apiRouter } from './routes/api.js';
 import type { Authenticator, StoreFactory } from './store/types.js';
+import type { VoiceStore } from './voice/store.js';
+import type { Registry } from './voice/engine.js';
+import { voiceRouter } from './voice/routes.js';
 
-export type Deps = { config: Pick<Config, 'corsOrigins'>; authenticate: Authenticator; storeFor: StoreFactory };
+export type Deps = { config: Pick<Config, 'corsOrigins'>; authenticate: Authenticator; storeFor: StoreFactory; voice?: { store: VoiceStore; registry: Registry } };
 
-export function createApp({ config, authenticate, storeFor }: Deps) {
+export function createApp({ config, authenticate, storeFor, voice }: Deps) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
@@ -24,14 +27,16 @@ export function createApp({ config, authenticate, storeFor }: Deps) {
         cb(new Error('Origin not allowed'));
       },
       allowedHeaders: ['Authorization', 'Content-Type'],
-      methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
     }),
   );
   app.use(express.json({ limit: '256kb' }));
   app.use(rateLimit({ windowMs: 60_000, limit: 300, standardHeaders: true, legacyHeaders: false }));
 
   app.get('/health', (_req, res) => res.json({ ok: true }));
-  app.use('/api', requireAuth(authenticate, storeFor), apiRouter());
+  const auth = requireAuth(authenticate, storeFor);
+  app.use('/api/voice', auth, voice ? voiceRouter(voice) : (_req, res) => res.status(503).json({ error: 'Voice engine is disabled: set SUPABASE_SERVICE_ROLE_KEY on the server.', code: 'voice_disabled' }));
+  app.use('/api', auth, apiRouter());
 
   app.use((_req, res) => res.status(404).json({ error: 'Not found' }));
 
@@ -40,6 +45,7 @@ export function createApp({ config, authenticate, storeFor }: Deps) {
       return res.status(400).json({ error: 'Invalid request', details: err.issues.map((i) => ({ path: i.path.join('.'), message: i.message })) });
     }
     if (err?.type === 'entity.parse.failed') return res.status(400).json({ error: 'Malformed JSON' });
+    if (err?.name === 'MulterError') return res.status(400).json({ error: `Upload rejected: ${err.message}` });
     if (err?.message === 'Origin not allowed') return res.status(403).json({ error: err.message });
     console.error(err);
     res.status(500).json({ error: 'Internal server error' });
