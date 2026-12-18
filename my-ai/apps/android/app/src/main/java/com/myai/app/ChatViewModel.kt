@@ -10,11 +10,16 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 enum class Screen { Chat, Voice, Ai, Usage }
+enum class Conv { Off, Starting, Listening, Hearing, Transcribing, Thinking, Speaking, Denied, Error }
+data class ConvUi(val state: Conv = Conv.Off, val heard: String? = null, val error: String? = null) {
+    val active get() = state != Conv.Off && state != Conv.Denied && state != Conv.Error
+}
 
 data class UiState(
     val conversations: List<Conversation> = emptyList(),
@@ -54,6 +59,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     val ai: StateFlow<AiUi> = _ai
     private val _voice = MutableStateFlow(VoiceUi())
     val voice: StateFlow<VoiceUi> = _voice
+    private val _conv = MutableStateFlow(ConvUi())
+    val conv: StateFlow<ConvUi> = _conv
+    private var listener: Listener? = null
+    private var turnJob: Job? = null
+    val micLevel: StateFlow<Float> get() = listener?.level ?: MutableStateFlow(0f)
     private var searchJob: Job? = null
     private var chatJob: Job? = null
     private var speakJob: Job? = null
@@ -76,7 +86,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         searchJob = viewModelScope.launch { delay(250); refreshList() }
     }
 
-    fun newChat() { stopGenerating(); stopSpeaking(); _ui.update { it.copy(activeId = null, title = "New chat", messages = emptyList(), error = null, note = null, screen = Screen.Chat) } }
+    fun newChat() { stopConversation(); stopGenerating(); stopSpeaking(); _ui.update { it.copy(activeId = null, title = "New chat", messages = emptyList(), error = null, note = null, screen = Screen.Chat) } }
 
     fun open(id: String) {
         stopGenerating(); stopSpeaking()
@@ -87,17 +97,98 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     fun rename(id: String, title: String) = guarded { repo.rename(id, title.trim()); refreshList(); if (_ui.value.activeId == id) _ui.update { it.copy(title = title.trim()) } }
     fun delete(id: String) = guarded { repo.delete(id); if (_ui.value.activeId == id) newChat(); refreshList() }
 
+    // ───────── live voice conversation ─────────
+    private fun setConv(f: (ConvUi) -> ConvUi) = _conv.update(f)
+    fun conversationAvailable(): String? {
+        val v = _voice.value
+        return when {
+            !v.ready -> "Loading voice…"
+            v.disabled != null -> "Voice engine is not set up on the server."
+            v.providers.none { it.capabilities.stt } -> "Speech recognition needs an ElevenLabs, OpenAI or Google key on the server."
+            else -> null
+        }
+    }
+    fun micDenied() = setConv { ConvUi(Conv.Denied, error = "Microphone permission was denied. Allow it in Android Settings → Apps → MY AI → Permissions.") }
+
+    /** Call only after RECORD_AUDIO has been granted. */
+    fun startConversation() {
+        if (_conv.value.active) return
+        val ptt = _voice.value.prefs?.pushToTalk == true
+        setConv { ConvUi(Conv.Starting) }
+        val l = Listener(ptt,
+            onStarted = { setConv { if (it.active) it.copy(state = Conv.Hearing) else it } },
+            onBargeIn = { viewModelScope.launch { turnJob?.cancel(); stopGenerating(); stopSpeaking(); setConv { it.copy(state = Conv.Hearing) } } },
+            onUtterance = { pcm, rate -> viewModelScope.launch { handleUtterance(pcm, rate) } },
+        )
+        if (!l.start()) { setConv { ConvUi(Conv.Error, error = "Could not start the microphone.") }; return }
+        listener = l; setConv { ConvUi(Conv.Listening) }
+    }
+
+    fun holdMic(down: Boolean) { if (_conv.value.state == Conv.Listening || _conv.value.state == Conv.Hearing) { if (down) stopSpeaking(); listener?.hold(down) } }
+
+    private fun handleUtterance(pcm: ShortArray, rate: Int) {
+        if (!_conv.value.active) return
+        turnJob?.cancel()
+        turnJob = viewModelScope.launch {
+            listener?.busy = true
+            try {
+                setConv { it.copy(state = Conv.Transcribing, error = null) }
+                val lang = _voice.value.prefs?.language
+                val text = try { repo.transcribe(AudioQuality.encodeWav(pcm, rate), lang).text.trim() }
+                    catch (e: CancellationException) { throw e }
+                    catch (e: Exception) { setConv { it.copy(state = Conv.Listening, error = msg(e)) }; return@launch }
+                if (text.isEmpty()) { setConv { it.copy(state = Conv.Listening) }; return@launch }
+                setConv { it.copy(state = Conv.Thinking, heard = text) }
+                val reply = runChat(text)
+                if (reply != null && _conv.value.state == Conv.Thinking) {
+                    setConv { it.copy(state = Conv.Speaking) }
+                    speakAndWait(reply.content)
+                }
+            } finally {
+                listener?.busy = false
+                withContext(NonCancellable) { setConv { if (it.active && (it.state == Conv.Thinking || it.state == Conv.Speaking || it.state == Conv.Transcribing)) it.copy(state = Conv.Listening) else it } }
+            }
+        }
+    }
+
+    private suspend fun speakAndWait(text: String) {
+        player.loading()
+        try {
+            val a = repo.speak(text); player.play(a.bytes)
+            _voice.update { it.copy(note = when { a.fallback.isNotEmpty() -> "Using an alternative voice (${a.provider}) — ${a.fallback}."; else -> null }) }
+            player.state.first { it == Speak.Idle } // resolves when playback finishes, errors or is interrupted
+        } catch (e: CancellationException) { player.stop(); throw e }
+        catch (e: Exception) { player.stop(); _voice.update { it.copy(error = msg(e)) } }
+    }
+
+    fun stopConversation() {
+        if (listener == null && !_conv.value.active) return
+        turnJob?.cancel(); stopGenerating(); stopSpeaking()
+        listener?.stop(); listener = null
+        setConv { ConvUi() }
+    }
+
     // ───────── streaming chat ─────────
     fun stopGenerating() { chatJob?.cancel() }
 
     fun send(text: String) {
         if (text.isBlank() || _ui.value.streaming) return
+        chatJob = viewModelScope.launch {
+            val reply = runChat(text)
+            val p = _voice.value
+            if (reply != null && p.prefs?.autoPlay == true && p.disabled == null && p.ready) speak(reply.content)
+        }
+    }
+
+    /** Streams one exchange; returns the finished reply, or null on failure/Stop. */
+    private suspend fun runChat(text: String): Message? {
+        if (_ui.value.streaming) return null
         stopSpeaking()
         val tempUser = Message("pending-user", "", "user", text.trim())
         val live = Message("streaming-reply", "", "assistant", "", streaming = true)
         _ui.update { it.copy(streaming = true, error = null, note = null, needsSetup = false, messages = it.messages + tempUser + live) }
         var done: Message? = null
-        chatJob = viewModelScope.launch {
+        run {
             var convId = _ui.value.activeId
             try {
                 if (convId == null) convId = repo.createConversation().id
@@ -124,10 +215,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     try { refreshListNow() } catch (_: Exception) {}
                 }
             }
-            val d = done
-            val p = _voice.value
-            if (d != null && _ui.value.error == null && p.prefs?.autoPlay == true && p.disabled == null && p.ready) speak(d.content)
         }
+        return if (_ui.value.error == null) done else null
     }
 
     private suspend fun refreshListNow() { _ui.update { it.copy(conversations = repo.conversations(it.query)) } }
@@ -202,7 +291,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
     fun signIn(email: String, pw: String, onError: (String) -> Unit) = guarded(onErr = { onError(msg(it)) }) { repo.signIn(email, pw) }
     fun signUp(email: String, pw: String, onResult: (SignUpResult) -> Unit, onError: (String) -> Unit) = guarded(onErr = { onError(msg(it)) }) { onResult(repo.signUp(email, pw)) }
-    fun signOut() { stopGenerating(); player.stop(); repo.signOut(); _ui.value = UiState(); _ai.value = AiUi(); _voice.value = VoiceUi() }
+    fun signOut() { stopConversation(); stopGenerating(); player.stop(); repo.signOut(); _ui.value = UiState(); _ai.value = AiUi(); _voice.value = VoiceUi() }
 
-    override fun onCleared() { player.stop() }
+    override fun onCleared() { stopConversation(); player.stop() }
 }

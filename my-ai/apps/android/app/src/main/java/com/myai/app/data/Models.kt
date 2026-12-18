@@ -102,9 +102,11 @@ data class LibraryResp(
     val voices: List<LibraryVoice>, val errors: List<LibraryError> = emptyList(),
     @SerialName("language_support") val languageSupport: Map<String, String>? = null,
 )
-@Serializable data class VoiceCaps(val clone: Boolean = false, val pitch: Boolean = false, val streaming: Boolean = false)
+@Serializable data class VoiceCaps(val stt: Boolean = false, val clone: Boolean = false, val pitch: Boolean = false, val streaming: Boolean = false)
 @Serializable data class VoiceProviderInfo(val id: String, val configured: Boolean, val enabled: Boolean = true, val capabilities: VoiceCaps = VoiceCaps(), val languages: Map<String, String> = emptyMap())
 @Serializable data class VoiceProvidersResp(val providers: List<VoiceProviderInfo>)
 @Serializable data class ConsentStatement(val version: String, val text: String)
 
 class SpokenAudio(val bytes: ByteArray, val provider: String, val language: String, val support: String, val fallback: String)
+
+@Serializable data class Transcript(val text: String = "", val language: String? = null, val provider: String = "", val support: String? = null)

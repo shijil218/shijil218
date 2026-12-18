@@ -12,6 +12,9 @@ import com.myai.app.ui.MyAITheme
 
 class MainActivity : ComponentActivity() {
     private val vm: ChatViewModel by viewModels()
+    /** Never keep the microphone open in the background. */
+    override fun onStop() { super.onStop(); vm.stopConversation() }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()

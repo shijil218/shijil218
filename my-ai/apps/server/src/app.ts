@@ -11,12 +11,13 @@ import type { Authenticator, StoreFactory } from './store/types.js';
 import type { VoiceStore } from './voice/store.js';
 import type { Registry } from './voice/engine.js';
 import { voiceRouter } from './voice/routes.js';
+import type { SttRegistry } from './voice/stt/types.js';
 import type { AiStore } from './ai/store.js';
 import type { AiEnv, AiRegistry } from './ai/service.js';
 import { aiRouter } from './ai/routes.js';
 import { AiError } from './ai/types.js';
 
-export type Deps = { config: Pick<Config, 'corsOrigins'>; authenticate: Authenticator; storeFor: StoreFactory; voice?: { store: VoiceStore; registry: Registry }; ai?: { store: AiStore; registry: AiRegistry; env: AiEnv; contextBudget?: number } };
+export type Deps = { config: Pick<Config, 'corsOrigins'>; authenticate: Authenticator; storeFor: StoreFactory; voice?: { store: VoiceStore; registry: Registry; stt?: SttRegistry }; ai?: { store: AiStore; registry: AiRegistry; env: AiEnv; contextBudget?: number } };
 
 const disabledAi: express.RequestHandler = (req, res, next) =>
   /^\/ai(\/|$)|^\/conversations\/[^/]+\/chat$/.test(req.path) ? void res.status(503).json({ error: 'AI is disabled: set SUPABASE_SERVICE_ROLE_KEY on the server.', code: 'ai_disabled' }) : next();

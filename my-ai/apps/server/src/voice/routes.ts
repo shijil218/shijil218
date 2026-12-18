@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { CONSENT_TEXT, CONSENT_VERSION, sniffAudio } from './consent.js';
 import { resolveVoice, type Registry } from './engine.js';
 import type { VoiceStore } from './store.js';
+import { MIME, sniffSpeech, type SttRegistry } from './stt/types.js';
 import { PROVIDER_IDS, ProviderError, type LibraryVoice, type VoiceProvider } from './types.js';
 
 const MAX_FILE = 10 * 1024 * 1024;
@@ -57,8 +58,9 @@ function sendError(res: Response, e: unknown) {
   throw e;
 }
 
-export function voiceRouter(deps: { store: VoiceStore; registry: Registry; fetchTtl?: number }): Router {
+export function voiceRouter(deps: { store: VoiceStore; registry: Registry; stt?: SttRegistry; fetchTtl?: number }): Router {
   const { store, registry } = deps;
+  const stt = deps.stt ?? new Map();
   const r = Router();
   const uid = (req: Request) => req.user!.id;
 
@@ -78,7 +80,7 @@ export function voiceRouter(deps: { store: VoiceStore; registry: Registry; fetch
     res.json({
       providers: [...registry.values()].map((p) => ({
         id: p.id, configured: p.configured, enabled: settings.get(p.id)?.enabled ?? true,
-        capabilities: p.capabilities, languages: p.languageSupport,
+        capabilities: { ...p.capabilities, stt: Boolean(stt.get(p.id)?.configured) }, languages: p.languageSupport,
       })),
     });
   });
@@ -195,6 +197,31 @@ export function voiceRouter(deps: { store: VoiceStore; registry: Registry; fetch
     res.on('close', () => node.destroy()); // client interrupted playback → stop pulling from provider
     node.pipe(res);
   }
+
+
+  // Speech-to-text for live conversation. Audio is processed in memory and never stored or logged.
+  const sttUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 8 * 1024 * 1024, files: 1, fields: 4, fieldSize: 200 } });
+  const sttLimiter = rateLimit({ windowMs: 60_000, limit: 60, keyGenerator: (req) => (req as Request).user?.id ?? 'anon', validate: false });
+  r.post('/transcribe', sttLimiter, sttUpload.single('audio'), async (req, res) => {
+    const q = z.object({ language: z.enum(['en', 'ml', 'hi', 'ta']).optional(), provider: provider.optional() }).strict().parse(req.body);
+    const file = req.file;
+    if (!file) return res.status(400).json({ error: 'Send the recording as multipart field "audio".', code: 'no_audio' });
+    const fmt = sniffSpeech(file.buffer);
+    if (!fmt) return res.status(400).json({ error: 'That file is not recognised audio (webm, ogg, wav, mp3, m4a, flac).', code: 'bad_audio' });
+    const settings = new Map((await store.listProviderSettings(uid(req))).map((s) => [s.provider, s]));
+    const candidates = [...stt.values()].filter((p) => p.configured && settings.get(p.id)?.enabled !== false)
+      .filter((p) => !q.provider || p.id === q.provider);
+    if (candidates.length === 0) return res.status(503).json({ error: 'No speech-to-text provider is configured on the server (ElevenLabs, OpenAI or Google key).', code: 'stt_not_configured' });
+    let lastErr: unknown;
+    for (const p of candidates) {
+      try {
+        const t = await p.transcribe({ audio: file.buffer, mime: MIME[fmt], ext: fmt, language: q.language });
+        res.set({ 'X-Stt-Provider': p.id, 'Access-Control-Expose-Headers': 'X-Stt-Provider' });
+        return res.json({ text: t.text, language: t.language, provider: p.id, support: q.language ? p.languageSupport[q.language] ?? 'unverified' : null });
+      } catch (e) { lastErr = e; if (!(e instanceof ProviderError) || e.status === 400) break; }
+    }
+    return sendError(res, lastErr);
+  });
 
   r.post('/tts', ttsLimiter, async (req, res) => {
     const b = ttsBody.parse(req.body);

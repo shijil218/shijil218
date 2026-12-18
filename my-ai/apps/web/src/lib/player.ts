@@ -4,6 +4,9 @@ export class Player {
   private url: string | null = null;
   volume = 1;
   sinkId = '';
+  private waiters: (() => void)[] = [];
+  /** Resolves when nothing is playing (finished or stopped). */
+  whenIdle(): Promise<void> { return this.audio ? new Promise((r) => this.waiters.push(r)) : Promise.resolve(); }
   onState: (s: 'idle' | 'playing' | 'paused') => void = () => {};
 
   async play(blob: Blob): Promise<void> {
@@ -26,5 +29,6 @@ export class Player {
     if (this.audio) { this.audio.onended = this.audio.onpause = this.audio.onplay = null; this.audio.pause(); }
     if (this.url) URL.revokeObjectURL(this.url);
     this.audio = null; this.url = null; this.onState('idle');
+    const w = this.waiters; this.waiters = []; w.forEach((r) => r());
   }
 }

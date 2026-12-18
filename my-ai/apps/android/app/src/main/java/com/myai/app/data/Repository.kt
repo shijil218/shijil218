@@ -208,6 +208,15 @@ class Repository(
     suspend fun previewVoice(provider: String, voiceId: String, language: String): SpokenAudio =
         audio(call("POST", "/voice/preview", buildJsonObject { put("provider", provider); put("voice_id", voiceId); put("language", language) }.toString().toRequestBody(jsonType)))
 
+    /** Speech-to-text. The recording is sent for transcription only; the server neither stores nor logs it. */
+    suspend fun transcribe(wav: ByteArray, language: String?): Transcript {
+        val form = MultipartBody.Builder().setType(MultipartBody.FORM)
+        if (!language.isNullOrBlank() && language != "auto") form.addFormDataPart("language", language)
+        form.addFormDataPart("audio", "speech.wav", wav.toRequestBody("audio/wav".toMediaType()))
+        val long = http.newBuilder().callTimeout(60, TimeUnit.SECONDS).build()
+        return AppJson.decodeFromString(Transcript.serializer(), call("POST", "/voice/transcribe", form.build(), long).text)
+    }
+
     /** Success is returned only after the backend confirms the provider created the voice. */
     suspend fun cloneVoice(name: String, provider: String, language: String, consentVersion: String, own: Boolean,
                            subject: String?, authNote: String?, samples: List<SampleFile>): VoiceProfile {

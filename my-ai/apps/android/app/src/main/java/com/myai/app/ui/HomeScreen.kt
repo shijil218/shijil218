@@ -78,6 +78,7 @@ fun HomeScreen(vm: ChatViewModel) {
                 if (ui.streaming) {
                     OutlinedButton({ vm.stopGenerating() }, Modifier.align(Alignment.CenterHorizontally), shape = CircleShape) { Icon(Icons.Default.Stop, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text("Stop generating") }
                 }
+                ConversationBar(vm)
                 Composer(onSend = vm::send, enabled = !ui.streaming)
             }
         }

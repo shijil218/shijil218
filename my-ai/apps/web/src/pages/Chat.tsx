@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useOutletContext, useParams } from 'react-router-dom';
+import { Link, useMatch, useNavigate, useOutletContext } from 'react-router-dom';
 import { Menu, Square } from 'lucide-react';
 import { api, ApiError } from '../lib/api';
 import { streamChat } from '../lib/aiApi';
@@ -10,13 +10,15 @@ import { Logo } from '../components/Logo';
 import { VoiceSelector } from '../components/VoiceSelector';
 import { ModelSelector } from '../components/ModelSelector';
 import { useVoice } from '../auth/VoiceProvider';
+import { ConversationBar } from '../components/ConversationBar';
+import { useConversation } from '../lib/useConversation';
 import type { ShellCtx } from '../App';
 
 const SUGGESTIONS = ['Explain how voice cloning works', 'മലയാളത്തിൽ ഒരു ചെറുകഥ എഴുതൂ', 'Help me plan my week', 'Debug my Python code'];
 const TEMP = 'pending-user';
 
 export function Chat() {
-  const { id } = useParams();
+  const id = useMatch('/c/:id')?.params.id;
   const nav = useNavigate();
   const shell = useOutletContext<ShellCtx>();
   const voice = useVoice();
@@ -42,8 +44,8 @@ export function Chat() {
   }, [id]);
   useEffect(() => () => abort.current?.abort(), []);
 
-  async function send(text: string) {
-    if (streaming) return;
+  async function send(text: string, opts: { autoSpeak?: boolean } = {}): Promise<string | null> {
+    if (streaming) return null;
     setStreaming(true); setError(null); setNote(null); voice.stop();
     const ac = new AbortController(); abort.current = ac;
     const streamKey = 'stream-' + Date.now();
@@ -69,8 +71,20 @@ export function Chat() {
       setStreaming(false); abort.current = null; shell.refresh();
     }
     if (convId && !id) nav(`/c/${convId}`, { replace: true });
-    if (finalMsg && !failed && voice.prefs?.auto_play && voice.ready && !voice.disabled) void voice.speak((finalMsg as Message).content);
+    if (finalMsg && !failed && (opts.autoSpeak ?? true) && voice.prefs?.auto_play && voice.ready && !voice.disabled) void voice.speak((finalMsg as Message).content);
+    return finalMsg && !failed ? (finalMsg as Message).content : null;
   }
+
+  const sendRef = useRef(send); sendRef.current = send;
+  const conv = useConversation({
+    language: voice.prefs?.language ?? 'auto',
+    onUtterance: (t) => sendRef.current(t, { autoSpeak: false }),
+    speak: (t) => voice.speak(t),
+    stopSpeaking: () => voice.stop(),
+    cancelReply: () => abort.current?.abort(),
+  }, voice.prefs?.push_to_talk ?? false);
+  const sttReady = voice.providers.some((p) => p.capabilities.stt);
+  const convUnavailable = voice.disabled ? 'Voice engine is not set up on the server.' : !voice.ready ? 'Loading voice…' : !sttReady ? 'Speech recognition needs an ElevenLabs, OpenAI or Google key on the server.' : null;
 
   return (
     <div className="flex h-full flex-col">
@@ -106,6 +120,8 @@ export function Chat() {
             <button onClick={() => abort.current?.abort()} className="flex items-center gap-2 rounded-full border border-zinc-300 px-4 py-1.5 text-sm hover:bg-zinc-100 dark:border-white/15 dark:hover:bg-white/5"><Square size={12} /> Stop generating</button>
           </div>
         )}
+        <ConversationBar state={conv.state} error={conv.error} heard={conv.heard} analyser={conv.analyser} pushToTalk={voice.prefs?.push_to_talk ?? false}
+          unavailable={convUnavailable} onStart={() => void conv.start()} onStop={conv.stop} onHoldStart={conv.holdStart} onHoldEnd={conv.holdEnd} />
         <Composer onSend={(t) => void send(t)} disabled={streaming} />
       </div>
     </div>

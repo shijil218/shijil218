@@ -10,7 +10,7 @@ export type Prefs = {
   male_provider: ProviderId | null; male_voice_id: string | null; speed: number; pitch: number; volume: number;
   language: string; auto_play: boolean; hands_free: boolean; push_to_talk: boolean;
 };
-export type ProviderInfo = { id: ProviderId; configured: boolean; enabled: boolean; capabilities: { clone: boolean; pitch: boolean; streaming: boolean; speed: [number, number] }; languages: Record<string, Support> };
+export type ProviderInfo = { id: ProviderId; configured: boolean; enabled: boolean; capabilities: { stt?: boolean; clone: boolean; pitch: boolean; streaming: boolean; speed: [number, number] }; languages: Record<string, Support> };
 export type LibraryVoice = { provider: ProviderId; id: string; name: string; gender: 'female' | 'male' | 'neutral'; languages: string[]; preview_url?: string; category?: string };
 export type Profile = { id: string; provider: ProviderId; provider_voice_id: string; name: string; voice_type: Mode; language: string; status: string; is_default: boolean; consent_status: string; created_at: string };
 export type SpeakMeta = { provider: string; voiceId: string; mode: string; language: string; support: string; fallback: string };
@@ -50,6 +50,18 @@ export const voiceApi = {
   consent: () => request<{ version: string; text: string }>('/voice/consent-statement'),
   speak: (text: string, o: { mode?: Mode; language?: string; purpose?: 'reply' | 'read_aloud' } = {}, signal?: AbortSignal) =>
     audioRequest('/tts', { text, purpose: 'read_aloud', ...o }, signal),
+  async transcribe(audio: Blob, language?: string, signal?: AbortSignal): Promise<{ text: string; language: string | null; provider: string; support: string | null }> {
+    const { data } = await supabase.auth.getSession();
+    const fd = new FormData();
+    if (language && language !== 'auto') fd.append('language', language);
+    fd.append('audio', audio, 'speech.webm');
+    let res: Response;
+    try { res = await fetch(`${env.apiUrl}/api/voice/transcribe`, { method: 'POST', signal, headers: { Authorization: `Bearer ${data.session?.access_token ?? ''}` }, body: fd }); }
+    catch (e) { if ((e as Error).name === 'AbortError') throw e; throw new ApiError(0, 'Cannot reach the server.'); }
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) throw new ApiError(res.status, (j as { error?: string }).error ?? `Transcription failed (${res.status})`);
+    return j as { text: string; language: string | null; provider: string; support: string | null };
+  },
   preview: (provider: string, voice_id: string, language?: string) => audioRequest('/preview', { provider, voice_id, language }),
   async clone(form: FormData): Promise<{ profile: Profile }> {
     const { data } = await supabase.auth.getSession();

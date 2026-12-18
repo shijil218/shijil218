@@ -43,3 +43,27 @@ Response headers `X-Voice-*` report provider, language, support level and fallba
 - **Live conversation loop** (mic → speech-to-text → LLM → voice). It needs the Phase 2 LLM backend and a speech-recognition provider; neither exists yet. Hands-free / push-to-talk / auto-play are **saved settings only** until then. Today, voices play via **Preview** and the **Read aloud** button on assistant messages (which will appear once Phase 2 lands).
 - Android and Windows voice UI (Android has chat only; Electron wrapper not started).
 - Audio output device routing depends on browser `setSinkId` support; mic/output device choices are per-device (stored locally, not synced).
+
+## Live voice conversation (Phase 3)
+
+Loop: **listen → transcribe → AI answers (streamed) → spoken reply → listen**, on web and Android.
+
+- **Hands-free**: voice-activity detection decides when you start and stop talking (≈0.9 s of quiet ends your turn). Talk while the assistant is speaking or thinking and it stops immediately and listens (barge-in).
+- **Push-to-talk**: turn on *Push-to-talk* in Voice Studio → Settings; then hold the mic button while you speak. Nothing is recorded otherwise.
+- The mic closes when you press End, leave the app (Android `onStop`) or close the tab. Audio is processed in memory, sent for transcription only, never stored or logged by MY AI.
+- Endpoint: `POST /api/voice/transcribe` (multipart `audio`, optional `language` en|ml|hi|ta, optional `provider`). 8 MB max, 60/min/user, magic-byte format check (webm/ogg/wav/mp3/m4a/flac). Providers are tried in order ElevenLabs → OpenAI → Google; a server-side failure falls through to the next, bad input does not.
+
+### Paid services (speech-to-text)
+Uses the keys you already set for voice; **each transcribed minute is billed by that provider**:
+| Provider | Key | Model | Notes |
+|---|---|---|---|
+| ElevenLabs | `ELEVENLABS_API_KEY` | Scribe (`scribe_v1`) | |
+| OpenAI | `OPENAI_API_KEY` | `gpt-4o-transcribe` | |
+| Google Cloud | `GOOGLE_TTS_API_KEY` | Speech-to-Text v1 | The **Cloud Speech-to-Text API must be enabled** on the same Google project; en-IN/ml-IN/hi-IN/ta-IN, auto-detect among them when language is "auto" |
+
+No key = the "Talk" button is disabled with an explanation; nothing is faked. Malayalam/Tamil accuracy is reported as *unverified* for OpenAI and ElevenLabs (the API returns `support`); test with your own voice before relying on it.
+
+### Limits to know
+- VAD detects loudness, not words: music/TV nearby can trigger a turn. Echo cancellation is on (browser / Android `VOICE_COMMUNICATION`), but **headphones give the best barge-in**.
+- Each turn is a full request cycle (record → STT → LLM → TTS), so expect a couple of seconds of latency; TTS is not yet streamed while the LLM is still generating.
+- Verified here with a fake microphone feeding tone bursts and scripted STT/TTS/LLM providers (web, real browser) plus JVM unit tests (Android). **Not yet verified:** real speech accuracy, real provider calls, Android on a device.

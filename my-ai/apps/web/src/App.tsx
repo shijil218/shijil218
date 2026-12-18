@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BrowserRouter, Navigate, Outlet, Route, Routes, useNavigate, useParams } from 'react-router-dom';
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useMatch, useNavigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './auth/AuthProvider';
 import { isConfigured } from './lib/env';
 import { api } from './lib/api';
@@ -20,7 +20,7 @@ export type ShellCtx = { refresh: () => void; openMenu: () => void };
 function Shell() {
   const { session, signOut } = useAuth();
   const nav = useNavigate();
-  const { id } = useParams();
+  const id = useMatch('/c/:id')?.params.id;
   const [convs, setConvs] = useState<Conversation[]>([]);
   const [query, setQuery] = useState('');
   const [menu, setMenu] = useState(false);
@@ -60,19 +60,18 @@ function Gate() {
     <VoiceProvider>
     <Routes>
       <Route element={<Shell />}>
-        <Route index element={<Chat key="new" />} />
-        <Route path="c/:id" element={<ChatRoute />} />
         <Route path="profile" element={<Profile />} />
         <Route path="voice" element={<VoiceStudio />} />
         <Route path="ai" element={<AiSettings />} />
         <Route path="usage" element={<Usage />} />
+        {/* One splat route for "/" and "/c/:id": the first message flips / → /c/:id and must not remount Chat (it would kill a live voice conversation). */}
+        <Route path="*" element={<Chat />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
     </VoiceProvider>
   );
 }
-const ChatRoute = () => <Chat key={useParams().id} />;
 
 export default function App() {
   useEffect(() => applyTheme(currentTheme()), []);

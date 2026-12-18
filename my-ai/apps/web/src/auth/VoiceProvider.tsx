@@ -64,6 +64,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
       if (ac.signal.aborted) return;
       setNote(describe(meta));
       await player.current.play(blob);
+      await player.current.whenIdle(); // resolves when playback finishes or is interrupted
     } catch (e) {
       if ((e as Error).name === 'AbortError') return;
       setSpeaking('idle'); setError((e as Error).message);
