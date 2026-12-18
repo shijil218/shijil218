@@ -43,3 +43,6 @@ The Supabase-backed store itself is exercised only against a live project (not i
 ## Production notes
 - Set `CORS_ORIGINS` to your real web origin(s). Android/desktop send no Origin and are allowed.
 - Serve the API behind HTTPS. `trust proxy` is set to 1 for rate-limit IP detection.
+
+### Android feature status
+Streaming chat with Stop, model chip, voice-mode chips, Read aloud, Voice Studio (library, preview, cloning with microphone recording or WAV/MP3 upload, consent, my voices, settings), AI keys/defaults/fallback, and Usage. Needs the `RECORD_AUDIO` permission (requested when you tap record). Verified by JVM unit tests and a successful `assembleDebug`; **not yet run on a device/emulator**. MP3 uploads get format/size checks only — the audio quality analysis works on WAV and on in-app recordings. Hands-free/push-to-talk are saved but inactive until live conversation (needs a speech-to-text provider) ships.

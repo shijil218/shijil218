@@ -4,12 +4,17 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.myai.app.data.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+enum class Screen { Chat, Voice, Ai, Usage }
 
 data class UiState(
     val conversations: List<Conversation> = emptyList(),
@@ -17,23 +22,53 @@ data class UiState(
     val activeId: String? = null,
     val title: String = "New chat",
     val messages: List<Message> = emptyList(),
-    val sending: Boolean = false,
+    val streaming: Boolean = false,
+    val note: String? = null,
     val error: String? = null,
+    val needsSetup: Boolean = false,
+    val screen: Screen = Screen.Chat,
+)
+
+data class AiUi(
+    val providers: List<AiProviderInfo> = emptyList(), val keyStorage: Boolean = false, val settings: AiSettings? = null,
+    val models: Map<String, List<String>> = emptyMap(), val usage: Usage? = null, val message: String? = null, val error: String? = null,
+)
+
+data class VoiceUi(
+    val ready: Boolean = false, val disabled: String? = null, val prefs: VoicePrefs? = null, val profiles: List<VoiceProfile> = emptyList(),
+    val providers: List<VoiceProviderInfo> = emptyList(), val note: String? = null, val error: String? = null,
+    val library: LibraryResp? = null, val libraryLoading: Boolean = false, val previewing: String? = null,
+    val cloneBusy: Boolean = false, val cloneDone: String? = null, val consent: ConsentStatement? = null,
 )
 
 class ChatViewModel(app: Application) : AndroidViewModel(app) {
     val endpoints = Endpoints(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_ANON_KEY, BuildConfig.API_URL)
     val repo = Repository(endpoints, EncryptedSessionStore(app))
     val session = repo.session
+    val player = VoicePlayer(app)
+    val speaking: StateFlow<Speak> = player.state
 
     private val _ui = MutableStateFlow(UiState())
     val ui: StateFlow<UiState> = _ui
+    private val _ai = MutableStateFlow(AiUi())
+    val ai: StateFlow<AiUi> = _ai
+    private val _voice = MutableStateFlow(VoiceUi())
+    val voice: StateFlow<VoiceUi> = _voice
     private var searchJob: Job? = null
+    private var chatJob: Job? = null
+    private var speakJob: Job? = null
 
-    private fun <T> guarded(onErr: (String) -> Unit = { m -> _ui.update { it.copy(error = m) } }, block: suspend () -> T) =
-        viewModelScope.launch { try { block() } catch (e: ApiException) { onErr(e.message ?: "Error") } catch (e: Exception) { onErr("Unexpected error") } }
+    private fun msg(e: Exception) = if (e is ApiException) e.message ?: "Error" else "Unexpected error"
+    private fun <T> guarded(onErr: (Exception) -> Unit = { e -> _ui.update { it.copy(error = msg(e)) } }, block: suspend () -> T) =
+        viewModelScope.launch { try { block() } catch (e: CancellationException) { throw e } catch (e: Exception) { onErr(e) } }
 
-    fun refreshList() = guarded { _ui.update { it.copy(conversations = repo.conversations(it.query), error = null) } }
+    fun go(s: Screen) {
+        _ui.update { it.copy(screen = s) }
+        when (s) { Screen.Voice -> loadVoice(); Screen.Ai -> loadAi(); Screen.Usage -> loadUsage(); Screen.Chat -> {} }
+    }
+
+    // ───────── conversations ─────────
+    fun refreshList() = guarded { _ui.update { it.copy(conversations = repo.conversations(it.query)) } }
 
     fun onQuery(q: String) {
         _ui.update { it.copy(query = q) }
@@ -41,30 +76,133 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         searchJob = viewModelScope.launch { delay(250); refreshList() }
     }
 
-    fun newChat() = _ui.update { it.copy(activeId = null, title = "New chat", messages = emptyList(), error = null) }
+    fun newChat() { stopGenerating(); stopSpeaking(); _ui.update { it.copy(activeId = null, title = "New chat", messages = emptyList(), error = null, note = null, screen = Screen.Chat) } }
 
     fun open(id: String) {
-        _ui.update { it.copy(activeId = id, messages = emptyList(), error = null) }
+        stopGenerating(); stopSpeaking()
+        _ui.update { it.copy(activeId = id, messages = emptyList(), error = null, note = null, screen = Screen.Chat) }
         guarded { val r = repo.conversation(id); _ui.update { s -> if (s.activeId == id) s.copy(messages = r.messages, title = r.conversation.title) else s } }
     }
 
     fun rename(id: String, title: String) = guarded { repo.rename(id, title.trim()); refreshList(); if (_ui.value.activeId == id) _ui.update { it.copy(title = title.trim()) } }
-
     fun delete(id: String) = guarded { repo.delete(id); if (_ui.value.activeId == id) newChat(); refreshList() }
 
+    // ───────── streaming chat ─────────
+    fun stopGenerating() { chatJob?.cancel() }
+
     fun send(text: String) {
-        if (text.isBlank() || _ui.value.sending) return
-        _ui.update { it.copy(sending = true, error = null) }
-        guarded(onErr = { m -> _ui.update { it.copy(error = m, sending = false) } }) {
-            val id = _ui.value.activeId ?: repo.createConversation().id
-            val r = repo.send(id, text.trim())
-            _ui.update { it.copy(activeId = id, messages = (if (it.activeId == id) it.messages else emptyList()) + r.message, title = r.conversation.title, sending = false) }
-            refreshList()
+        if (text.isBlank() || _ui.value.streaming) return
+        stopSpeaking()
+        val tempUser = Message("pending-user", "", "user", text.trim())
+        val live = Message("streaming-reply", "", "assistant", "", streaming = true)
+        _ui.update { it.copy(streaming = true, error = null, note = null, needsSetup = false, messages = it.messages + tempUser + live) }
+        var done: Message? = null
+        chatJob = viewModelScope.launch {
+            var convId = _ui.value.activeId
+            try {
+                if (convId == null) convId = repo.createConversation().id
+                val cid = convId
+                _ui.update { it.copy(activeId = cid) }
+                repo.streamChat(cid, text.trim()) { ev ->
+                    when (ev) {
+                        is ChatEvent.Start -> _ui.update { s -> s.copy(title = ev.conversation.title, messages = s.messages.map { if (it.id == "pending-user") ev.userMessage else it }) }
+                        is ChatEvent.Model -> updateLive { it.copy(provider = ev.provider, model = ev.model) }
+                        is ChatEvent.Delta -> updateLive { it.copy(content = it.content + ev.text) }
+                        is ChatEvent.Fallback -> { _ui.update { it.copy(note = "${ev.from} failed (${ev.reason}). Switching to ${ev.to}…") }; updateLive { it.copy(content = "") } }
+                        is ChatEvent.Done -> { done = ev.message; _ui.update { s -> s.copy(messages = s.messages.map { if (it.id == "streaming-reply") ev.message else it }) } }
+                        is ChatEvent.Error -> _ui.update { it.copy(error = ev.error) }
+                    }
+                }
+            } catch (e: CancellationException) {
+                // user pressed Stop: the server keeps the partial reply
+            } catch (e: Exception) {
+                val setup = (e as? ApiException)?.code.let { it == "no_ai_provider" || it == "ai_disabled" }
+                _ui.update { it.copy(error = msg(e), needsSetup = setup, messages = it.messages.filter { m -> m.id != "streaming-reply" && m.id != "pending-user" }) }
+            } finally {
+                withContext(NonCancellable) {
+                    _ui.update { s -> s.copy(streaming = false, messages = s.messages.map { if (it.id == "streaming-reply") it.copy(streaming = false) else it }.filterNot { it.id == "streaming-reply" && it.content.isEmpty() }) }
+                    try { refreshListNow() } catch (_: Exception) {}
+                }
+            }
+            val d = done
+            val p = _voice.value
+            if (d != null && _ui.value.error == null && p.prefs?.autoPlay == true && p.disabled == null && p.ready) speak(d.content)
         }
     }
 
-    fun signIn(email: String, pw: String, onError: (String) -> Unit) = guarded(onErr = onError) { repo.signIn(email, pw) }
-    fun signUp(email: String, pw: String, onResult: (SignUpResult) -> Unit, onError: (String) -> Unit) =
-        guarded(onErr = onError) { onResult(repo.signUp(email, pw)) }
-    fun signOut() { repo.signOut(); _ui.value = UiState() }
+    private suspend fun refreshListNow() { _ui.update { it.copy(conversations = repo.conversations(it.query)) } }
+    private fun updateLive(f: (Message) -> Message) = _ui.update { s -> s.copy(messages = s.messages.map { if (it.id == "streaming-reply") f(it) else it }) }
+
+    // ───────── AI settings ─────────
+    fun loadAi() = guarded(onErr = { e -> _ai.update { it.copy(error = msg(e)) } }) {
+        val p = repo.aiProviders(); val s = repo.aiSettings()
+        _ai.update { it.copy(providers = p.providers, keyStorage = p.keyStorage, settings = s, error = null) }
+        p.providers.filter { it.configured }.forEach { pr -> loadModels(pr.id) }
+    }
+    fun loadModels(provider: String) = guarded(onErr = { _ai.update { it.copy(models = it.models + (provider to emptyList())) } }) {
+        _ai.update { it.copy(models = it.models + (provider to repo.aiModels(provider))) }
+    }
+    fun saveAi(vararg patch: Pair<String, Any?>) = guarded(onErr = { e -> _ai.update { it.copy(error = msg(e), message = null) } }) {
+        _ai.update { it.copy(settings = repo.saveAiSettings(patchOf(*patch)), message = "Saved.", error = null) }
+    }
+    fun saveKey(provider: String, key: String?, baseUrl: String?) = guarded(onErr = { e -> _ai.update { it.copy(error = msg(e), message = null) } }) {
+        repo.saveAiKey(provider, key?.takeIf { it.isNotBlank() }, baseUrl?.takeIf { it.isNotBlank() }); _ai.update { it.copy(message = "Saved.", error = null) }; loadAi()
+    }
+    fun removeKey(provider: String) = guarded(onErr = { e -> _ai.update { it.copy(error = msg(e)) } }) { repo.deleteAiKey(provider); _ai.update { it.copy(message = "Removed.") }; loadAi() }
+    fun loadUsage(days: Int = 30) = guarded(onErr = { e -> _ai.update { it.copy(error = msg(e)) } }) { _ai.update { it.copy(usage = repo.usage(days), error = null) } }
+
+    // ───────── voice ─────────
+    fun loadVoice() = guarded(onErr = { e -> _voice.update { it.copy(disabled = msg(e), ready = true) } }) {
+        val p = repo.voicePrefs(); val pr = repo.voiceProfiles(); val pv = repo.voiceProviders()
+        player.setVolume(p.volume.toFloat())
+        _voice.update { it.copy(prefs = p, profiles = pr, providers = pv, disabled = null, ready = true) }
+    }
+    fun setVoicePrefs(vararg patch: Pair<String, Any?>) {
+        // optimistic for the mode switch so changing voices is instant
+        patch.firstOrNull { it.first == "mode" }?.let { m -> _voice.update { s -> s.copy(prefs = s.prefs?.copy(mode = m.second as String)) } }
+        patch.firstOrNull { it.first == "volume" }?.let { player.setVolume((it.second as Number).toFloat()) }
+        guarded(onErr = { e -> _voice.update { it.copy(error = msg(e)) }; loadVoice() }) { _voice.update { it.copy(prefs = repo.saveVoicePrefs(patchOf(*patch)), error = null) } }
+    }
+    fun loadLibrary(gender: String, language: String) {
+        _voice.update { it.copy(libraryLoading = true, library = null, error = null) }
+        guarded(onErr = { e -> _voice.update { it.copy(error = msg(e), libraryLoading = false) } }) { _voice.update { it.copy(library = repo.voiceLibrary(gender, language), libraryLoading = false) } }
+    }
+    fun useLibraryVoice(v: LibraryVoice, gender: String) =
+        if (gender == "female") setVoicePrefs("mode" to "female", "female_provider" to v.provider, "female_voice_id" to v.id)
+        else setVoicePrefs("mode" to "male", "male_provider" to v.provider, "male_voice_id" to v.id)
+
+    fun preview(provider: String, voiceId: String, language: String) {
+        speakJob?.cancel(); player.loading(); _voice.update { it.copy(previewing = provider + voiceId, error = null) }
+        speakJob = guarded(onErr = { e -> player.stop(); _voice.update { it.copy(error = msg(e), previewing = null) } }) {
+            val a = repo.previewVoice(provider, voiceId, language); player.play(a.bytes); _voice.update { it.copy(previewing = null) }
+        }
+    }
+    fun speak(text: String) {
+        speakJob?.cancel(); player.loading(); _voice.update { it.copy(note = null, error = null) }
+        speakJob = guarded(onErr = { e -> player.stop(); _voice.update { it.copy(error = msg(e)) } }) {
+            val a = repo.speak(text); player.play(a.bytes)
+            _voice.update { it.copy(note = when { a.fallback.isNotEmpty() -> "Using an alternative voice (${a.provider}) — ${a.fallback}."; a.support == "unverified" -> "${a.provider} may not pronounce this language naturally. Try another voice in Voice Studio."; else -> null }) }
+        }
+    }
+    fun stopSpeaking() { speakJob?.cancel(); player.stop() }
+    fun setDefaultVoice(id: String) = guarded(onErr = { e -> _voice.update { it.copy(error = msg(e)) } }) { repo.setDefaultVoice(id); loadVoice() }
+    fun deleteVoice(id: String) = guarded(onErr = { e -> _voice.update { it.copy(error = msg(e)) } }) { repo.deleteVoice(id); loadVoice() }
+    fun loadConsent() = guarded(onErr = { e -> _voice.update { it.copy(error = msg(e)) } }) { _voice.update { it.copy(consent = repo.consentStatement()) } }
+
+    fun cloneVoice(name: String, language: String, own: Boolean, subject: String?, note: String?, samples: List<SampleFile>) {
+        val consent = _voice.value.consent ?: return
+        val provider = _voice.value.providers.firstOrNull { it.configured && it.capabilities.clone }?.id ?: return
+        _voice.update { it.copy(cloneBusy = true, cloneDone = null, error = null) }
+        guarded(onErr = { e -> _voice.update { it.copy(error = msg(e), cloneBusy = false) } }) {
+            val p = repo.cloneVoice(name, provider, language, consent.version, own, subject, note, samples)
+            _voice.update { it.copy(cloneBusy = false, cloneDone = "\"${p.name}\" is ready.") }   // only after the server confirms the provider created it
+            loadVoice()
+        }
+    }
+
+    fun signIn(email: String, pw: String, onError: (String) -> Unit) = guarded(onErr = { onError(msg(it)) }) { repo.signIn(email, pw) }
+    fun signUp(email: String, pw: String, onResult: (SignUpResult) -> Unit, onError: (String) -> Unit) = guarded(onErr = { onError(msg(it)) }) { onResult(repo.signUp(email, pw)) }
+    fun signOut() { stopGenerating(); player.stop(); repo.signOut(); _ui.value = UiState(); _ai.value = AiUi(); _voice.value = VoiceUi() }
+
+    override fun onCleared() { player.stop() }
 }

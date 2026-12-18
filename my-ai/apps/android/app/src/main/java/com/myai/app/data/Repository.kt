@@ -1,23 +1,31 @@
 package com.myai.app.data
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
+import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
 data class Endpoints(val supabaseUrl: String, val anonKey: String, val apiUrl: String) {
@@ -25,6 +33,9 @@ data class Endpoints(val supabaseUrl: String, val anonKey: String, val apiUrl: S
 }
 
 sealed interface SignUpResult { data object SignedIn : SignUpResult; data object ConfirmEmail : SignUpResult }
+
+class RawResponse(val code: Int, val bytes: ByteArray, val headers: Map<String, String>) { val text get() = bytes.toString(Charsets.UTF_8) }
+class SampleFile(val name: String, val mime: String, val bytes: ByteArray)
 
 /** Supabase Auth (GoTrue REST) + the MY AI backend API. Holds the session; refreshes it on 401. */
 class Repository(
@@ -35,80 +46,188 @@ class Repository(
     private val _session = MutableStateFlow(store.load())
     val session: StateFlow<AuthSession?> = _session
     private val jsonType = "application/json".toMediaType()
+    /** Streaming replies can run for minutes: no overall call timeout, generous read timeout. */
+    private val streamHttp = http.newBuilder().callTimeout(0, TimeUnit.SECONDS).readTimeout(120, TimeUnit.SECONDS).build()
 
-    private suspend fun exec(req: Request): Pair<Int, String> = withContext(Dispatchers.IO) {
+    private suspend fun exec(req: Request, client: OkHttpClient = http): RawResponse = withContext(Dispatchers.IO) {
         try {
-            http.newCall(req).execute().use { it.code to (it.body?.string() ?: "") }
+            client.newCall(req).execute().use { r ->
+                RawResponse(r.code, r.body?.bytes() ?: ByteArray(0), r.headers.names().associateWith { r.header(it) ?: "" })
+            }
         } catch (e: IOException) {
             throw ApiException(0, "Cannot reach the server. Check your connection.")
         }
     }
 
-    private fun errorText(body: String, fallback: String): String = try {
+    private fun parseError(body: String, fallback: String): Pair<String, String?> = try {
         val o = Json.parseToJsonElement(body).jsonObject
-        listOf("error_description", "msg", "message", "error").firstNotNullOfOrNull { o[it]?.jsonPrimitive?.contentOrNull } ?: fallback
-    } catch (_: Exception) { fallback }
+        val msg = listOf("error_description", "msg", "message", "error").firstNotNullOfOrNull { o[it]?.jsonPrimitive?.contentOrNull } ?: fallback
+        msg to o["code"]?.jsonPrimitive?.contentOrNull
+    } catch (_: Exception) { fallback to null }
+    private fun errorText(body: String, fallback: String) = parseError(body, fallback).first
 
     // ───────── auth ─────────
-    private suspend fun authCall(path: String, body: JsonObject): Pair<Int, String> =
+    private suspend fun authCall(path: String, body: JsonObject): RawResponse =
         exec(Request.Builder().url("${ep.supabaseUrl.trimEnd('/')}/auth/v1/$path")
             .header("apikey", ep.anonKey).post(body.toString().toRequestBody(jsonType)).build())
 
     suspend fun signIn(email: String, password: String) {
-        val (code, body) = authCall("token?grant_type=password", buildJsonObject { put("email", email); put("password", password) })
-        if (code !in 200..299) throw ApiException(code, errorText(body, "Sign-in failed"))
-        adopt(AppJson.decodeFromString(AuthSession.serializer(), body))
+        val r = authCall("token?grant_type=password", buildJsonObject { put("email", email); put("password", password) })
+        if (r.code !in 200..299) throw ApiException(r.code, errorText(r.text, "Sign-in failed"))
+        adopt(AppJson.decodeFromString(AuthSession.serializer(), r.text))
     }
 
     suspend fun signUp(email: String, password: String): SignUpResult {
-        val (code, body) = authCall("signup", buildJsonObject { put("email", email); put("password", password) })
-        if (code !in 200..299) throw ApiException(code, errorText(body, "Sign-up failed"))
-        val hasSession = Json.parseToJsonElement(body).jsonObject.containsKey("access_token")
+        val r = authCall("signup", buildJsonObject { put("email", email); put("password", password) })
+        if (r.code !in 200..299) throw ApiException(r.code, errorText(r.text, "Sign-up failed"))
+        val hasSession = Json.parseToJsonElement(r.text).jsonObject.containsKey("access_token")
         if (!hasSession) return SignUpResult.ConfirmEmail
-        adopt(AppJson.decodeFromString(AuthSession.serializer(), body))
+        adopt(AppJson.decodeFromString(AuthSession.serializer(), r.text))
         return SignUpResult.SignedIn
     }
 
     fun signOut() { store.clear(); _session.value = null }
-
     private fun adopt(s: AuthSession) { store.save(s); _session.value = s }
 
     private suspend fun refresh(stale: String): Boolean {
         val cur = _session.value ?: return false
         if (cur.accessToken != stale) return true // another call already refreshed
-        val (code, body) = authCall("token?grant_type=refresh_token", buildJsonObject { put("refresh_token", cur.refreshToken) })
-        if (code !in 200..299) { signOut(); return false }
-        adopt(AppJson.decodeFromString(AuthSession.serializer(), body).let { it.copy(user = it.user ?: cur.user) })
+        val r = authCall("token?grant_type=refresh_token", buildJsonObject { put("refresh_token", cur.refreshToken) })
+        if (r.code !in 200..299) { signOut(); return false }
+        adopt(AppJson.decodeFromString(AuthSession.serializer(), r.text).let { it.copy(user = it.user ?: cur.user) })
         return true
     }
 
-    // ───────── backend API ─────────
-    private suspend fun api(method: String, path: String, json: String? = null): String {
-        suspend fun once(): Pair<Int, String> {
-            val token = _session.value?.accessToken ?: throw ApiException(401, "Not signed in")
-            val b = Request.Builder().url("${ep.apiUrl.trimEnd('/')}/api$path").header("Authorization", "Bearer $token")
-            b.method(method, json?.toRequestBody(jsonType) ?: if (method == "GET" || method == "DELETE") null else "{}".toRequestBody(jsonType))
-            return exec(b.build())
-        }
-        val token = _session.value?.accessToken
-        var (code, body) = once()
-        if (code == 401 && token != null && refresh(token)) { val r = once(); code = r.first; body = r.second }
-        if (code !in 200..299) throw ApiException(code, errorText(body, "Request failed ($code)"))
-        return body
+    // ───────── backend API (with one transparent token refresh) ─────────
+    private fun build(method: String, path: String, body: RequestBody?, token: String): Request {
+        val b = Request.Builder().url("${ep.apiUrl.trimEnd('/')}/api$path").header("Authorization", "Bearer $token")
+        b.method(method, body ?: if (method == "GET" || method == "DELETE") null else "{}".toRequestBody(jsonType))
+        return b.build()
     }
 
+    private suspend fun call(method: String, path: String, body: RequestBody? = null, client: OkHttpClient = http): RawResponse {
+        val token = _session.value?.accessToken ?: throw ApiException(401, "Not signed in")
+        var r = exec(build(method, path, body, token), client)
+        if (r.code == 401 && refresh(token)) r = exec(build(method, path, body, _session.value!!.accessToken), client)
+        if (r.code !in 200..299) { val (m, c) = parseError(r.text, "Request failed (${r.code})"); throw ApiException(r.code, m, c) }
+        return r
+    }
+    private suspend fun api(method: String, path: String, json: String? = null): String = call(method, path, json?.toRequestBody(jsonType)).text
+
+    // ───────── conversations ─────────
     suspend fun conversations(query: String? = null): List<Conversation> {
-        val q = if (query.isNullOrBlank()) "" else "?q=" + java.net.URLEncoder.encode(query, "UTF-8")
+        val q = if (query.isNullOrBlank()) "" else "?q=" + URLEncoder.encode(query, "UTF-8")
         return AppJson.decodeFromString(ConversationList.serializer(), api("GET", "/conversations$q")).conversations
     }
     suspend fun createConversation(): Conversation =
         AppJson.decodeFromString(ConversationOne.serializer(), api("POST", "/conversations", "{}")).conversation
     suspend fun conversation(id: String): ConversationWithMessages =
         AppJson.decodeFromString(ConversationWithMessages.serializer(), api("GET", "/conversations/$id"))
-    suspend fun rename(id: String, title: String) {
-        api("PATCH", "/conversations/$id", buildJsonObject { put("title", title) }.toString())
-    }
+    suspend fun rename(id: String, title: String) { api("PATCH", "/conversations/$id", buildJsonObject { put("title", title) }.toString()) }
     suspend fun delete(id: String) { api("DELETE", "/conversations/$id") }
-    suspend fun send(id: String, content: String): SendResult =
-        AppJson.decodeFromString(SendResult.serializer(), api("POST", "/conversations/$id/messages", buildJsonObject { put("content", content) }.toString()))
+
+    /**
+     * Streams an AI reply (SSE). Cancelling the calling coroutine cancels the HTTP call; the server then
+     * aborts the model request and keeps the partial reply.
+     */
+    suspend fun streamChat(id: String, content: String, onEvent: (ChatEvent) -> Unit) {
+        val bodyJson = buildJsonObject { put("content", content) }.toString().toRequestBody(jsonType)
+        withContext(Dispatchers.IO) {
+            val job = currentCoroutineContext()[Job]
+            var token = _session.value?.accessToken ?: throw ApiException(401, "Not signed in")
+            var attempt = 0
+            while (true) {
+                val call = streamHttp.newCall(build("POST", "/conversations/$id/chat", bodyJson, token))
+                job?.invokeOnCompletion { if (it != null) call.cancel() }
+                val resp = try { call.execute() } catch (e: IOException) {
+                    currentCoroutineContext().ensureActive()
+                    throw ApiException(0, "Cannot reach the server. Check your connection.")
+                }
+                resp.use { r ->
+                    if (r.code == 401 && attempt++ == 0 && refresh(token)) { token = _session.value!!.accessToken; return@use }
+                    if (!r.isSuccessful) { val (m, c) = parseError(r.body?.string() ?: "", "Request failed (${r.code})"); throw ApiException(r.code, m, c) }
+                    val src = r.body!!.source()
+                    val parser = SseParser()
+                    try {
+                        while (true) {
+                            val line = src.readUtf8Line() ?: break
+                            parser.pushLine(line)?.let { dispatch(it, onEvent) }
+                        }
+                        parser.finish()?.let { dispatch(it, onEvent) }
+                    } catch (e: IOException) {
+                        currentCoroutineContext().ensureActive() // cancelled by user: not an error
+                        throw ApiException(0, "Connection lost while streaming.")
+                    }
+                    return@withContext
+                }
+            }
+        }
+    }
+
+    private fun dispatch(e: SseEvent, on: (ChatEvent) -> Unit) {
+        val o = try { Json.parseToJsonElement(e.data).jsonObject } catch (_: Exception) { return }
+        fun s(k: String) = o[k]?.jsonPrimitive?.contentOrNull ?: ""
+        when (e.event) {
+            "start" -> on(ChatEvent.Start(AppJson.decodeFromJsonElement(Message.serializer(), o["user_message"]!!), AppJson.decodeFromJsonElement(Conversation.serializer(), o["conversation"]!!)))
+            "model" -> on(ChatEvent.Model(s("provider"), s("model")))
+            "delta" -> on(ChatEvent.Delta(s("text")))
+            "fallback" -> on(ChatEvent.Fallback(s("from"), s("to"), s("reason")))
+            "done" -> on(ChatEvent.Done(AppJson.decodeFromJsonElement(Message.serializer(), o["message"]!!)))
+            "error" -> on(ChatEvent.Error(s("error"), o["partial"]?.jsonPrimitive?.booleanOrNull ?: false))
+        }
+    }
+
+    // ───────── AI settings ─────────
+    suspend fun aiProviders() = AppJson.decodeFromString(AiProvidersResp.serializer(), api("GET", "/ai/providers"))
+    suspend fun aiModels(provider: String) = AppJson.decodeFromString(ModelsResp.serializer(), api("GET", "/ai/models?provider=$provider")).models
+    suspend fun aiSettings() = AppJson.decodeFromString(AiSettingsResp.serializer(), api("GET", "/ai/settings")).settings
+    suspend fun saveAiSettings(patch: JsonObject) = AppJson.decodeFromString(AiSettingsResp.serializer(), api("PUT", "/ai/settings", patch.toString())).settings
+    suspend fun saveAiKey(provider: String, apiKey: String?, baseUrl: String?) {
+        api("PUT", "/ai/keys/$provider", buildJsonObject { apiKey?.let { put("api_key", it) }; baseUrl?.let { put("base_url", it) } }.toString())
+    }
+    suspend fun deleteAiKey(provider: String) { api("DELETE", "/ai/keys/$provider") }
+    suspend fun usage(days: Int = 30) = AppJson.decodeFromString(Usage.serializer(), api("GET", "/ai/usage?days=$days"))
+
+    // ───────── voice ─────────
+    suspend fun voicePrefs() = AppJson.decodeFromString(VoicePrefsResp.serializer(), api("GET", "/voice/preferences")).preferences
+    suspend fun saveVoicePrefs(patch: JsonObject) = AppJson.decodeFromString(VoicePrefsResp.serializer(), api("PUT", "/voice/preferences", patch.toString())).preferences
+    suspend fun voiceProfiles() = AppJson.decodeFromString(VoiceProfilesResp.serializer(), api("GET", "/voice/profiles")).profiles
+    suspend fun voiceProviders() = AppJson.decodeFromString(VoiceProvidersResp.serializer(), api("GET", "/voice/providers")).providers
+    suspend fun voiceLibrary(gender: String, language: String) =
+        AppJson.decodeFromString(LibraryResp.serializer(), api("GET", "/voice/library?gender=$gender&language=$language"))
+    suspend fun consentStatement() = AppJson.decodeFromString(ConsentStatement.serializer(), api("GET", "/voice/consent-statement"))
+    suspend fun setDefaultVoice(id: String) { api("POST", "/voice/profiles/$id/default") }
+    suspend fun deleteVoice(id: String) { api("DELETE", "/voice/profiles/$id") }
+
+    private fun audio(r: RawResponse) = SpokenAudio(r.bytes, r.headers.entries.firstOrNull { it.key.equals("x-voice-provider", true) }?.value ?: "",
+        r.headers.entries.firstOrNull { it.key.equals("x-voice-language", true) }?.value ?: "",
+        r.headers.entries.firstOrNull { it.key.equals("x-voice-support", true) }?.value ?: "",
+        r.headers.entries.firstOrNull { it.key.equals("x-voice-fallback", true) }?.value ?: "")
+    suspend fun speak(text: String): SpokenAudio =
+        audio(call("POST", "/voice/tts", buildJsonObject { put("text", text); put("purpose", "read_aloud") }.toString().toRequestBody(jsonType)))
+    suspend fun previewVoice(provider: String, voiceId: String, language: String): SpokenAudio =
+        audio(call("POST", "/voice/preview", buildJsonObject { put("provider", provider); put("voice_id", voiceId); put("language", language) }.toString().toRequestBody(jsonType)))
+
+    /** Success is returned only after the backend confirms the provider created the voice. */
+    suspend fun cloneVoice(name: String, provider: String, language: String, consentVersion: String, own: Boolean,
+                           subject: String?, authNote: String?, samples: List<SampleFile>): VoiceProfile {
+        val form = MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("name", name).addFormDataPart("provider", provider).addFormDataPart("language", language)
+            .addFormDataPart("statement_version", consentVersion)
+            .addFormDataPart("attests_own_voice", own.toString()).addFormDataPart("attests_authorization", (!own).toString())
+        if (!own) { form.addFormDataPart("subject_name", subject.orEmpty()); form.addFormDataPart("authorization_note", authNote.orEmpty()) }
+        samples.forEach { form.addFormDataPart("samples", it.name, it.bytes.toRequestBody(it.mime.toMediaType())) }
+        val long = http.newBuilder().callTimeout(120, TimeUnit.SECONDS).build()
+        return AppJson.decodeFromString(VoiceProfileOne.serializer(), call("POST", "/voice/clones", form.build(), long).text).profile
+    }
+}
+
+/** Builds a JSON patch; a null value is sent as explicit JSON null (to clear a field). */
+fun patchOf(vararg pairs: Pair<String, Any?>): JsonObject = buildJsonObject {
+    pairs.forEach { (k, v) ->
+        val e: JsonElement = when (v) { null -> JsonNull; is Boolean -> JsonPrimitive(v); is Number -> JsonPrimitive(v); is String -> JsonPrimitive(v)
+            is List<*> -> kotlinx.serialization.json.JsonArray(v.map { x -> val m = x as Pair<*, *>; buildJsonObject { put("provider", m.first as String); put("model", m.second as String) } })
+            else -> error("unsupported") }
+        put(k, e)
+    }
 }
