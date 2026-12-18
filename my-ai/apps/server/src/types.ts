@@ -8,6 +8,7 @@ export type Profile = {
   voice_input_language: string;
   speak_language: string;
   memory_enabled: boolean;
+  memory_auto_save: boolean;
   private_mode: boolean;
 };
 

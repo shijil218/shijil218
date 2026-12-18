@@ -73,6 +73,7 @@ sealed interface ChatEvent {
     data class Fallback(val from: String, val to: String, val reason: String) : ChatEvent
     data class Done(val message: Message) : ChatEvent
     data class Error(val error: String, val partial: Boolean) : ChatEvent
+    data class Memory(val used: Int, val saved: MemoryNote?, val blocked: String?) : ChatEvent
 }
 
 // ───────── Voice ─────────
@@ -110,3 +111,11 @@ data class LibraryResp(
 class SpokenAudio(val bytes: ByteArray, val provider: String, val language: String, val support: String, val fallback: String)
 
 @Serializable data class Transcript(val text: String = "", val language: String? = null, val provider: String = "", val support: String? = null)
+
+// ───────── Memory ─────────
+@Serializable data class MemoryNote(
+    val id: String, val content: String, val category: String = "other", val pinned: Boolean = false, val source: String = "user",
+    @SerialName("updated_at") val updatedAt: String = "",
+)
+@Serializable data class MemoryList(val memories: List<MemoryNote> = emptyList(), val enabled: Boolean = true, @SerialName("auto_save") val autoSave: Boolean = true, val limit: Int = 200)
+@Serializable data class MemoryOne(val memory: MemoryNote, val duplicate: Boolean = false)

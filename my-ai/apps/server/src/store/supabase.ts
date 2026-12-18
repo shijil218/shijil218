@@ -2,11 +2,13 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Config } from '../config.js';
 import type { Authenticator, NewMessage, StoreFactory, UserStore } from './types.js';
 import type { Conversation, Message, Profile, ProfilePatch } from '../types.js';
+import type { Memory, MemoryPatch, NewMemory } from '../memory/types.js';
 
 const CONV_COLS = 'id,title,is_private,created_at,updated_at';
 const MSG_COLS = 'id,conversation_id,role,content,created_at,provider,model';
+const MEM_COLS = 'id,content,category,pinned,source,source_conversation_id,created_at,updated_at';
 const PROFILE_COLS =
-  'id,display_name,theme,chat_language,voice_input_language,speak_language,memory_enabled,private_mode';
+  'id,display_name,theme,chat_language,voice_input_language,speak_language,memory_enabled,memory_auto_save,private_mode';
 
 function fail(error: { message: string } | null, what: string): never {
   throw new Error(`${what}: ${error?.message ?? 'unknown error'}`);
@@ -94,6 +96,31 @@ class SupabaseUserStore implements UserStore {
       .from('messages').insert({ ...input, user_id: this.userId }).select(MSG_COLS).single();
     if (error) fail(error, 'addMessage');
     return data as Message;
+  }
+  async listMemories() {
+    const { data, error } = await this.db.from('memories').select(MEM_COLS).order('pinned', { ascending: false }).order('updated_at', { ascending: false }).limit(200);
+    if (error) fail(error, 'listMemories');
+    return (data ?? []) as Memory[];
+  }
+  async createMemory(i: NewMemory) {
+    const { data, error } = await this.db.from('memories').insert({ user_id: this.userId, content: i.content, category: i.category ?? 'other', pinned: i.pinned ?? false, source: i.source, source_conversation_id: i.source_conversation_id ?? null }).select(MEM_COLS).single();
+    if (error) fail(error, 'createMemory');
+    return data as Memory;
+  }
+  async updateMemory(id: string, patch: MemoryPatch) {
+    const { data, error } = await this.db.from('memories').update(patch).eq('id', id).select(MEM_COLS).maybeSingle();
+    if (error) fail(error, 'updateMemory');
+    return (data as Memory | null) ?? null;
+  }
+  async deleteMemory(id: string) {
+    const { data, error } = await this.db.from('memories').delete().eq('id', id).select('id');
+    if (error) fail(error, 'deleteMemory');
+    return (data?.length ?? 0) > 0;
+  }
+  async deleteAllMemories() {
+    const { data, error } = await this.db.from('memories').delete().eq('user_id', this.userId).select('id');
+    if (error) fail(error, 'deleteAllMemories');
+    return data?.length ?? 0;
   }
   async audit(action: string, metadata: Record<string, unknown> = {}) {
     const { error } = await this.db.from('audit_logs').insert({ user_id: this.userId, action, metadata });

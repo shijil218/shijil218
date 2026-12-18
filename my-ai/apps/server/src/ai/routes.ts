@@ -1,3 +1,5 @@
+import { formatMemories, norm, parseRememberRequest, sensitiveReason } from '../memory/logic.js';
+import { MEMORY_LIMIT, type Memory } from '../memory/types.js';
 import { Router, type Request, type Response } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
@@ -13,7 +15,7 @@ const settingsPatch = z.object({
   system_prompt: z.string().max(4000).nullable(),
   fallback: z.array(z.object({ provider, model: z.string().trim().min(1).max(200) }).strict()).max(4),
 }).partial().strict();
-const chatBody = z.object({ content: z.string().trim().min(1).max(32000), provider: provider.optional(), model: z.string().trim().min(1).max(200).optional() }).strict();
+const chatBody = z.object({ content: z.string().trim().min(1).max(32000), provider: provider.optional(), model: z.string().trim().min(1).max(200).optional(), memory: z.boolean().optional() }).strict();
 const keyBody = z.object({ api_key: z.string().trim().min(8).max(500).optional(), base_url: z.string().trim().max(300).optional() }).strict();
 
 const safeMsg = (e: unknown) => (e instanceof AiError ? e.message : e instanceof Error && e.name === 'AbortError' ? 'aborted' : 'The AI provider failed unexpectedly.');
@@ -123,7 +125,29 @@ export function aiRouter(deps: { store: AiStore; registry: AiRegistry; env: AiEn
     let conversation = conv;
     if (conv.title === 'New chat') conversation = (await s.renameConversation(id, body.content.replace(/\s+/g, ' ').slice(0, 60))) ?? conv;
     const history = buildContext(await s.listMessages(id), deps.contextBudget);
-    const system = settings.system_prompt?.trim() || DEFAULT_SYSTEM_PROMPT;
+    // ── memory: only the user's own saved notes, only when every switch allows it ──
+    const profile = await s.getProfile().catch(() => null);
+    const memoryOn = (profile?.memory_enabled ?? true) && !profile?.private_mode && !conv.is_private && body.memory !== false;
+    let memEvent: { used: number; saved?: Memory; blocked?: string } | null = null;
+    let memoryPrompt = '';
+    if (memoryOn) {
+      try {
+        let mems = await s.listMemories();
+        const ask = (profile?.memory_auto_save ?? true) ? parseRememberRequest(body.content) : null;
+        let saved: Memory | undefined; let blocked: string | undefined;
+        if (ask) {
+          const why = sensitiveReason(ask);
+          if (why) blocked = `That looks like ${why}, so I did not save it.`;
+          else if (mems.some((m) => norm(m.content) === norm(ask))) saved = mems.find((m) => norm(m.content) === norm(ask));
+          else if (mems.length >= MEMORY_LIMIT) blocked = `Memory is full (${MEMORY_LIMIT}); delete something to save more.`;
+          else { saved = await s.createMemory({ content: ask, source: 'chat_request', source_conversation_id: id }); mems = [saved, ...mems]; await s.audit('memory.create', { source: 'chat_request' }); }
+        }
+        const f = formatMemories(mems);
+        memoryPrompt = f.text;
+        memEvent = { used: f.count, ...(saved ? { saved } : {}), ...(blocked ? { blocked } : {}) };
+      } catch (e) { console.error('memory unavailable:', (e as Error).message); } // memory must never break chat
+    }
+    const system = (settings.system_prompt?.trim() || DEFAULT_SYSTEM_PROMPT) + (memoryPrompt ? `\n\n${memoryPrompt}` : '');
     const inChars = history.reduce((n, m) => n + m.content.length, 0) + system.length;
 
     res.status(200).set({ 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
@@ -133,6 +157,7 @@ export function aiRouter(deps: { store: AiStore; registry: AiRegistry; env: AiEn
     let finished = false;
     res.on('close', () => { if (!finished) ac.abort(); });
     send('start', { user_message: userMessage, conversation });
+    if (memEvent && (memEvent.used > 0 || memEvent.saved || memEvent.blocked)) send('memory', memEvent);
 
     let text = '';
     let lastErr: string | null = null;

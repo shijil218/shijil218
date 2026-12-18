@@ -152,3 +152,51 @@ do $$ begin
 end $$;
 select 'ai: '||name, case when ok then 'PASS' else 'FAIL' end from ares order by 1;
 select case when bool_and(ok) then 'AI ALL PASS' else 'AI FAILURES' end from ares;
+
+-- ───────── Memory (0004) ─────────
+\echo '--- memory ---'
+create temp table mres(name text, ok boolean);
+grant all on mres to public;
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-00000000000a',false);
+insert into public.memories(content, category, pinned) values ('I prefer short answers', 'preference', true);
+insert into public.memories(content) values ('My cat is called Mia');
+do $$ begin
+  insert into mres values ('owner sees exactly own memories', (select count(*) from public.memories) = 2);
+  begin insert into public.memories(user_id, content) values ('00000000-0000-0000-0000-00000000000b','planted'); insert into mres values ('cannot insert for another user', false);
+  exception when insufficient_privilege or check_violation then insert into mres values ('cannot insert for another user', true); end;
+  begin insert into public.memories(content) values ('   '); insert into mres values ('blank memory rejected', false);
+  exception when check_violation then insert into mres values ('blank memory rejected', true); end;
+  begin insert into public.memories(content) values (repeat('x',501)); insert into mres values ('over-long memory rejected', false);
+  exception when check_violation then insert into mres values ('over-long memory rejected', true); end;
+  begin insert into public.memories(content, source) values ('x','hacked'); insert into mres values ('source constrained', false);
+  exception when check_violation then insert into mres values ('source constrained', true); end;
+end $$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-00000000000b',false);
+do $$ declare n int; begin
+  insert into mres values ('other user sees none', (select count(*) from public.memories) = 0);
+  delete from public.memories; get diagnostics n = row_count;
+  insert into mres values ('other user cannot delete', n = 0);
+  update public.memories set content = 'hijacked'; get diagnostics n = row_count;
+  insert into mres values ('other user cannot update', n = 0);
+end $$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-00000000000a',false);
+do $$ declare i int; begin
+  for i in 1..198 loop insert into public.memories(content) values ('m'||i); end loop;  -- now 200
+  begin insert into public.memories(content) values ('one too many'); insert into mres values ('200 memory cap enforced', false);
+  exception when check_violation then insert into mres values ('200 memory cap enforced', true); end;
+  update public.profiles set memory_auto_save = false where id = '00000000-0000-0000-0000-00000000000a';
+  insert into mres values ('user can toggle memory_auto_save', (select memory_auto_save from public.profiles where id='00000000-0000-0000-0000-00000000000a') = false);
+  delete from public.memories;
+  insert into mres values ('owner can delete all own', (select count(*) from public.memories) = 0);
+end $$;
+reset role;
+set role anon;
+do $$ begin
+  begin perform 1 from public.memories; insert into mres values ('anon has no access', false);
+  exception when insufficient_privilege then insert into mres values ('anon has no access', true); end;
+end $$;
+reset role;
+select 'memory: '||name, case when ok then 'PASS' else 'FAIL' end from mres order by 1;
+select case when bool_and(ok) then 'MEMORY ALL PASS' else 'MEMORY FAILURES' end from mres;

@@ -28,7 +28,7 @@ Supabase URL + anon key.
 | 2 | AI providers, streaming, fallback, usage | ✅ server + web + Android (builds, unit-tested; not yet run on a device), see docs/AI.md; desktop dropped |
 | 3 | Live voice conversation (hands-free, push-to-talk, barge-in) | ✅ server + web + Android (tested with fake mic/providers; no real STT keys or device run yet), see docs/VOICE.md |
 | 4 | Voice cloning (consent-based) | ✅ built; untested against live ElevenLabs |
-| 5 | Memory | ⏳ |
+| 5 | Memory (user-controlled notes) | ✅ server + web + Android; see docs/MEMORY.md. Apply migration 0004. Not run on a device. |
 | 6 | Android / Windows polish + sync | Android: chat streaming, model picker, Voice Studio (clone with mic recording + consent), AI keys, usage |
 | 7 | Tests, deploy, installers | ⏳ |
 

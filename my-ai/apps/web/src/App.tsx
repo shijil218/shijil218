@@ -10,6 +10,7 @@ import { Chat } from './pages/Chat';
 import { Profile } from './pages/Profile';
 import { VoiceStudio } from './pages/VoiceStudio';
 import { AiSettings } from './pages/AiSettings';
+import { MemoryPage } from './pages/Memory';
 import { Usage } from './pages/Usage';
 import { VoiceProvider } from './auth/VoiceProvider';
 import { Sidebar } from './components/Sidebar';
@@ -64,6 +65,7 @@ function Gate() {
         <Route path="voice" element={<VoiceStudio />} />
         <Route path="ai" element={<AiSettings />} />
         <Route path="usage" element={<Usage />} />
+        <Route path="memory" element={<MemoryPage />} />
         {/* One splat route for "/" and "/c/:id": the first message flips / → /c/:id and must not remount Chat (it would kill a live voice conversation). */}
         <Route path="*" element={<Chat />} />
       </Route>

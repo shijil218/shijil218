@@ -14,8 +14,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
-enum class Screen { Chat, Voice, Ai, Usage }
+enum class Screen { Chat, Voice, Ai, Usage, Memory }
 enum class Conv { Off, Starting, Listening, Hearing, Transcribing, Thinking, Speaking, Denied, Error }
 data class ConvUi(val state: Conv = Conv.Off, val heard: String? = null, val error: String? = null) {
     val active get() = state != Conv.Off && state != Conv.Denied && state != Conv.Error
@@ -32,7 +34,11 @@ data class UiState(
     val error: String? = null,
     val needsSetup: Boolean = false,
     val screen: Screen = Screen.Chat,
+    val memoryOff: Boolean = false,                 // keep this chat out of memory
+    val memNote: String? = null, val memWarn: Boolean = false,
 )
+
+data class MemUi(val loaded: Boolean = false, val notes: List<MemoryNote> = emptyList(), val enabled: Boolean = true, val autoSave: Boolean = true, val limit: Int = 200, val error: String? = null, val info: String? = null)
 
 data class AiUi(
     val providers: List<AiProviderInfo> = emptyList(), val keyStorage: Boolean = false, val settings: AiSettings? = null,
@@ -59,6 +65,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     val ai: StateFlow<AiUi> = _ai
     private val _voice = MutableStateFlow(VoiceUi())
     val voice: StateFlow<VoiceUi> = _voice
+    private val _mem = MutableStateFlow(MemUi())
+    val mem: StateFlow<MemUi> = _mem
     private val _conv = MutableStateFlow(ConvUi())
     val conv: StateFlow<ConvUi> = _conv
     private var listener: Listener? = null
@@ -74,7 +82,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
     fun go(s: Screen) {
         _ui.update { it.copy(screen = s) }
-        when (s) { Screen.Voice -> loadVoice(); Screen.Ai -> loadAi(); Screen.Usage -> loadUsage(); Screen.Chat -> {} }
+        when (s) { Screen.Voice -> loadVoice(); Screen.Ai -> loadAi(); Screen.Usage -> loadUsage(); Screen.Memory -> loadMemory(); Screen.Chat -> {} }
     }
 
     // ───────── conversations ─────────
@@ -96,6 +104,26 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
     fun rename(id: String, title: String) = guarded { repo.rename(id, title.trim()); refreshList(); if (_ui.value.activeId == id) _ui.update { it.copy(title = title.trim()) } }
     fun delete(id: String) = guarded { repo.delete(id); if (_ui.value.activeId == id) newChat(); refreshList() }
+
+    // ───────── memory ─────────
+    private fun memErr(e: Exception) { _mem.update { it.copy(error = msg(e), info = null) } }
+    fun loadMemory() = guarded(onErr = { memErr(it) }) { val r = repo.memories(); _mem.update { it.copy(loaded = true, notes = r.memories, enabled = r.enabled, autoSave = r.autoSave, limit = r.limit, error = null) } }
+    fun addMemory(text: String, category: String) = guarded(onErr = { memErr(it) }) {
+        val r = repo.addMemory(text.trim(), category); _mem.update { it.copy(info = if (r.duplicate) "You already have that note." else "Saved.", error = null) }; loadMemory()
+    }
+    fun editMemory(id: String, text: String) = guarded(onErr = { memErr(it) }) { repo.updateMemory(id, buildJsonObject { put("content", text.trim()) }); loadMemory() }
+    fun pinMemory(n: MemoryNote) = guarded(onErr = { memErr(it) }) { repo.updateMemory(n.id, buildJsonObject { put("pinned", !n.pinned) }); loadMemory() }
+    fun deleteMemory(id: String) = guarded(onErr = { memErr(it) }) { repo.deleteMemory(id); loadMemory() }
+    fun deleteAllMemories() = guarded(onErr = { memErr(it) }) { repo.deleteAllMemories(); _mem.update { it.copy(info = "All notes deleted.") }; loadMemory() }
+    fun setMemoryFlag(key: String, v: Boolean) {
+        _mem.update { if (key == "memory_enabled") it.copy(enabled = v) else it.copy(autoSave = v) } // optimistic
+        guarded(onErr = { memErr(it); loadMemory() }) { repo.saveProfileFlags(buildJsonObject { put(key, v) }) }
+    }
+    fun toggleChatMemory() = _ui.update { it.copy(memoryOff = !it.memoryOff) }
+    fun rememberMessage(m: Message) = guarded(onErr = { e -> _ui.update { it.copy(memNote = msg(e), memWarn = true) } }) {
+        val r = repo.addMemory(m.content.take(500), fromMessage = true, conversationId = _ui.value.activeId)
+        _ui.update { it.copy(memNote = if (r.duplicate) "You already have that in memory." else "Saved to memory.", memWarn = false) }
+    }
 
     // ───────── live voice conversation ─────────
     private fun setConv(f: (ConvUi) -> ConvUi) = _conv.update(f)
@@ -186,7 +214,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         stopSpeaking()
         val tempUser = Message("pending-user", "", "user", text.trim())
         val live = Message("streaming-reply", "", "assistant", "", streaming = true)
-        _ui.update { it.copy(streaming = true, error = null, note = null, needsSetup = false, messages = it.messages + tempUser + live) }
+        _ui.update { it.copy(streaming = true, error = null, note = null, memNote = null, memWarn = false, needsSetup = false, messages = it.messages + tempUser + live) }
         var done: Message? = null
         run {
             var convId = _ui.value.activeId
@@ -194,13 +222,16 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 if (convId == null) convId = repo.createConversation().id
                 val cid = convId
                 _ui.update { it.copy(activeId = cid) }
-                repo.streamChat(cid, text.trim()) { ev ->
+                repo.streamChat(cid, text.trim(), useMemory = !_ui.value.memoryOff) { ev ->
                     when (ev) {
                         is ChatEvent.Start -> _ui.update { s -> s.copy(title = ev.conversation.title, messages = s.messages.map { if (it.id == "pending-user") ev.userMessage else it }) }
                         is ChatEvent.Model -> updateLive { it.copy(provider = ev.provider, model = ev.model) }
                         is ChatEvent.Delta -> updateLive { it.copy(content = it.content + ev.text) }
                         is ChatEvent.Fallback -> { _ui.update { it.copy(note = "${ev.from} failed (${ev.reason}). Switching to ${ev.to}…") }; updateLive { it.copy(content = "") } }
                         is ChatEvent.Done -> { done = ev.message; _ui.update { s -> s.copy(messages = s.messages.map { if (it.id == "streaming-reply") ev.message else it }) } }
+                        is ChatEvent.Memory -> _ui.update { it.copy(
+                            memNote = ev.blocked ?: ev.saved?.let { n -> "Saved to memory: “${n.content}”" } ?: if (ev.used > 0) "Using ${ev.used} saved note${if (ev.used == 1) "" else "s"}" else null,
+                            memWarn = ev.blocked != null) }
                         is ChatEvent.Error -> _ui.update { it.copy(error = ev.error) }
                     }
                 }
@@ -291,7 +322,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
     fun signIn(email: String, pw: String, onError: (String) -> Unit) = guarded(onErr = { onError(msg(it)) }) { repo.signIn(email, pw) }
     fun signUp(email: String, pw: String, onResult: (SignUpResult) -> Unit, onError: (String) -> Unit) = guarded(onErr = { onError(msg(it)) }) { onResult(repo.signUp(email, pw)) }
-    fun signOut() { stopConversation(); stopGenerating(); player.stop(); repo.signOut(); _ui.value = UiState(); _ai.value = AiUi(); _voice.value = VoiceUi() }
+    fun signOut() { _mem.value = MemUi(); stopConversation(); stopGenerating(); player.stop(); repo.signOut(); _ui.value = UiState(); _ai.value = AiUi(); _voice.value = VoiceUi() }
 
     override fun onCleared() { stopConversation(); player.stop() }
 }

@@ -15,6 +15,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
@@ -130,8 +131,8 @@ class Repository(
      * Streams an AI reply (SSE). Cancelling the calling coroutine cancels the HTTP call; the server then
      * aborts the model request and keeps the partial reply.
      */
-    suspend fun streamChat(id: String, content: String, onEvent: (ChatEvent) -> Unit) {
-        val bodyJson = buildJsonObject { put("content", content) }.toString().toRequestBody(jsonType)
+    suspend fun streamChat(id: String, content: String, useMemory: Boolean = true, onEvent: (ChatEvent) -> Unit) {
+        val bodyJson = buildJsonObject { put("content", content); if (!useMemory) put("memory", false) }.toString().toRequestBody(jsonType)
         withContext(Dispatchers.IO) {
             val job = currentCoroutineContext()[Job]
             var token = _session.value?.accessToken ?: throw ApiException(401, "Not signed in")
@@ -173,9 +174,23 @@ class Repository(
             "delta" -> on(ChatEvent.Delta(s("text")))
             "fallback" -> on(ChatEvent.Fallback(s("from"), s("to"), s("reason")))
             "done" -> on(ChatEvent.Done(AppJson.decodeFromJsonElement(Message.serializer(), o["message"]!!)))
+            "memory" -> on(ChatEvent.Memory(o["used"]?.jsonPrimitive?.intOrNull ?: 0,
+                o["saved"]?.takeIf { it is JsonObject }?.let { AppJson.decodeFromJsonElement(MemoryNote.serializer(), it) }, o["blocked"]?.jsonPrimitive?.contentOrNull))
             "error" -> on(ChatEvent.Error(s("error"), o["partial"]?.jsonPrimitive?.booleanOrNull ?: false))
         }
     }
+
+    // ───────── memory ─────────
+    suspend fun memories() = AppJson.decodeFromString(MemoryList.serializer(), api("GET", "/memory"))
+    suspend fun addMemory(content: String, category: String = "other", fromMessage: Boolean = false, conversationId: String? = null) =
+        AppJson.decodeFromString(MemoryOne.serializer(), api("POST", "/memory", buildJsonObject {
+            put("content", content); put("category", category)
+            if (fromMessage) { put("source", "chat_message"); conversationId?.let { put("source_conversation_id", it) } }
+        }.toString()))
+    suspend fun updateMemory(id: String, patch: JsonObject) { api("PATCH", "/memory/$id", patch.toString()) }
+    suspend fun deleteMemory(id: String) { api("DELETE", "/memory/$id") }
+    suspend fun deleteAllMemories() { api("DELETE", "/memory?confirm=all") }
+    suspend fun saveProfileFlags(patch: JsonObject) { api("PATCH", "/me", patch.toString()) }
 
     // ───────── AI settings ─────────
     suspend fun aiProviders() = AppJson.decodeFromString(AiProvidersResp.serializer(), api("GET", "/ai/providers"))

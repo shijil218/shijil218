@@ -1,12 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import type { NewMessage, UserStore } from './types.js';
 import type { Conversation, Message, Profile, ProfilePatch } from '../types.js';
+import { MEMORY_LIMIT, type Memory, type MemoryPatch, type NewMemory } from '../memory/types.js';
 
 /** In-memory store used by tests only. Enforces per-user isolation like RLS does. */
 export class MemoryDb {
   profiles = new Map<string, Profile>();
   conversations = new Map<string, Conversation & { user_id: string }>();
   messages: (Message & { user_id: string })[] = [];
+  memories: (Memory & { user_id: string })[] = [];
   audits: { user_id: string; action: string; metadata: Record<string, unknown> }[] = [];
   forUser(userId: string): UserStore {
     return new MemoryUserStore(this, userId);
@@ -19,7 +21,7 @@ class MemoryUserStore implements UserStore {
     if (!this.db.profiles.has(this.uid))
       this.db.profiles.set(this.uid, {
         id: this.uid, display_name: null, theme: 'system', chat_language: 'en',
-        voice_input_language: 'auto', speak_language: 'en', memory_enabled: true, private_mode: false,
+        voice_input_language: 'auto', speak_language: 'en', memory_enabled: true, memory_auto_save: true, private_mode: false,
       });
     return this.db.profiles.get(this.uid)!;
   }
@@ -80,6 +82,21 @@ class MemoryUserStore implements UserStore {
     const { user_id: _u, ...rest } = m;
     return rest;
   }
+  private mems() { return this.db.memories.filter((m) => m.user_id === this.uid); }
+  private stripMem(m: Memory & { user_id: string }): Memory { const { user_id: _u, ...r } = m; return r; }
+  async listMemories() { return this.mems().sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updated_at.localeCompare(a.updated_at)).map((m) => this.stripMem(m)); }
+  async createMemory(i: NewMemory) {
+    if (this.mems().length >= MEMORY_LIMIT) throw new Error(`createMemory: memory limit reached (${MEMORY_LIMIT})`);
+    const now = new Date().toISOString();
+    const m = { id: randomUUID(), user_id: this.uid, content: i.content, category: i.category ?? 'other', pinned: i.pinned ?? false, source: i.source, source_conversation_id: i.source_conversation_id ?? null, created_at: now, updated_at: now };
+    this.db.memories.push(m); return this.stripMem(m);
+  }
+  async updateMemory(id: string, patch: MemoryPatch) {
+    const m = this.mems().find((x) => x.id === id); if (!m) return null;
+    Object.assign(m, patch, { updated_at: new Date().toISOString() }); return this.stripMem(m);
+  }
+  async deleteMemory(id: string) { const n = this.db.memories.length; this.db.memories = this.db.memories.filter((m) => !(m.id === id && m.user_id === this.uid)); return this.db.memories.length < n; }
+  async deleteAllMemories() { const n = this.mems().length; this.db.memories = this.db.memories.filter((m) => m.user_id !== this.uid); return n; }
   async audit(action: string, metadata: Record<string, unknown> = {}) {
     this.db.audits.push({ user_id: this.uid, action, metadata });
   }

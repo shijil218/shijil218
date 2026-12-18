@@ -7,7 +7,7 @@ before it is integrated.
 
 ## 1. Supabase
 1. Create a project at supabase.com.
-2. SQL Editor → run `supabase/migrations/0001_foundation.sql`.
+2. SQL Editor → run **every file in `supabase/migrations/` in order**: `0001_foundation.sql` (accounts/chats), `0002_voice_engine.sql` (voice), `0003_ai_providers.sql` (AI keys/usage), `0004_memory.sql` (memory). Run only the ones for features you use; later files depend on earlier ones.
 3. Authentication → Providers: Email enabled. (Optional: disable "Confirm email" for local testing.)
 4. Authentication → URL Configuration: add `http://localhost:5173` as a redirect URL.
 5. Settings → API: copy **Project URL** and the **anon** key. Do not use the service-role key anywhere in Phase 1.

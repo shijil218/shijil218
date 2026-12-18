@@ -12,6 +12,7 @@ const profilePatch = z
     voice_input_language: z.string().min(2).max(16),
     speak_language: z.string().min(2).max(16),
     memory_enabled: z.boolean(),
+    memory_auto_save: z.boolean(),
     private_mode: z.boolean(),
   })
   .partial()

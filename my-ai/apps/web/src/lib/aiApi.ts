@@ -26,10 +26,11 @@ export type ChatHandlers = {
   onFallback?: (d: { from: string; to: string; reason: string }) => void;
   onDone?: (d: { message: Message; provider: string; model: string }) => void;
   onError?: (d: { error: string; partial: boolean }) => void;
+  onMemory?: (d: { used: number; saved?: { id: string; content: string }; blocked?: string }) => void;
 };
 
 /** Streams an AI reply. Resolves when the stream ends; abort the signal to stop generation. */
-export async function streamChat(conversationId: string, body: { content: string; provider?: string; model?: string }, h: ChatHandlers, signal: AbortSignal): Promise<void> {
+export async function streamChat(conversationId: string, body: { content: string; provider?: string; model?: string; memory?: boolean }, h: ChatHandlers, signal: AbortSignal): Promise<void> {
   const { data } = await supabase.auth.getSession();
   let res: Response;
   try {
@@ -54,6 +55,7 @@ export async function streamChat(conversationId: string, body: { content: string
         else if (ev.event === 'fallback') h.onFallback?.(ev.data);
         else if (ev.event === 'done') h.onDone?.(ev.data);
         else if (ev.event === 'error') h.onError?.(ev.data);
+        else if (ev.event === 'memory') h.onMemory?.(ev.data);
       }
     }
   } catch (e) { if ((e as Error).name !== 'AbortError') throw e; }

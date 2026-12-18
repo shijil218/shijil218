@@ -7,6 +7,7 @@ import { ZodError } from 'zod';
 import type { Config } from './config.js';
 import { requireAuth } from './middleware/auth.js';
 import { apiRouter } from './routes/api.js';
+import { memoryRouter } from './memory/routes.js';
 import type { Authenticator, StoreFactory } from './store/types.js';
 import type { VoiceStore } from './voice/store.js';
 import type { Registry } from './voice/engine.js';
@@ -44,6 +45,7 @@ export function createApp({ config, authenticate, storeFor, voice, ai }: Deps) {
   app.get('/health', (_req, res) => res.json({ ok: true }));
   const auth = requireAuth(authenticate, storeFor);
   app.use('/api/voice', auth, voice ? voiceRouter(voice) : (_req, res) => res.status(503).json({ error: 'Voice engine is disabled: set SUPABASE_SERVICE_ROLE_KEY on the server.', code: 'voice_disabled' }));
+  app.use('/api/memory', auth, memoryRouter());
   app.use('/api', auth, ai ? aiRouter(ai) : disabledAi);
   app.use('/api', auth, apiRouter());
 

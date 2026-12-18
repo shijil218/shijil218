@@ -1,4 +1,5 @@
 import type { Conversation, Message, Profile, ProfilePatch } from '../types.js';
+import type { Memory, MemoryPatch, NewMemory } from '../memory/types.js';
 
 export type NewMessage = { conversation_id: string; role: Message['role']; content: string; provider?: string; model?: string; tokens_in?: number; tokens_out?: number };
 
@@ -13,6 +14,11 @@ export interface UserStore {
   deleteConversation(id: string): Promise<boolean>;
   listMessages(conversationId: string): Promise<Message[]>;
   addMessage(input: NewMessage): Promise<Message>;
+  listMemories(): Promise<Memory[]>;
+  createMemory(input: NewMemory): Promise<Memory>;
+  updateMemory(id: string, patch: MemoryPatch): Promise<Memory | null>;
+  deleteMemory(id: string): Promise<boolean>;
+  deleteAllMemories(): Promise<number>;
   audit(action: string, metadata?: Record<string, unknown>): Promise<void>;
 }
 

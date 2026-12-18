@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useMatch, useNavigate, useOutletContext } from 'react-router-dom';
-import { Menu, Square } from 'lucide-react';
+import { Brain, Menu, Square } from 'lucide-react';
+import { memoryApi } from '../lib/memoryApi';
 import { api, ApiError } from '../lib/api';
 import { streamChat } from '../lib/aiApi';
 import type { Message } from '../lib/types';
@@ -27,6 +28,8 @@ export function Chat() {
   const [error, setError] = useState<{ text: string; needsSetup?: boolean } | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [streaming, setStreaming] = useState(false);
+  const [memNote, setMemNote] = useState<{ text: string; warn?: boolean } | null>(null);
+  const [noMemory, setNoMemory] = useState(false);
   const abort = useRef<AbortController | null>(null);
   const currentId = useRef<string | undefined>(id);
 
@@ -46,14 +49,15 @@ export function Chat() {
 
   async function send(text: string, opts: { autoSpeak?: boolean } = {}): Promise<string | null> {
     if (streaming) return null;
-    setStreaming(true); setError(null); setNote(null); voice.stop();
+    setStreaming(true); setError(null); setNote(null); setMemNote(null); voice.stop();
     const ac = new AbortController(); abort.current = ac;
     const streamKey = 'stream-' + Date.now();
     setMessages((m) => [...m, { id: TEMP, conversation_id: '', role: 'user', content: text, created_at: '' }, { id: streamKey, conversation_id: '', role: 'assistant', content: '', created_at: '', streaming: true }]);
     let convId = id; let finalMsg: Message | null = null; let failed = false;
     try {
       if (!convId) convId = (await api.createConversation()).conversation.id;
-      await streamChat(convId, { content: text }, {
+      await streamChat(convId, { content: text, ...(noMemory ? { memory: false } : {}) }, {
+        onMemory: (d) => setMemNote(d.blocked ? { text: d.blocked, warn: true } : d.saved ? { text: `Saved to memory: “${d.saved.content}”` } : d.used > 0 ? { text: `Using ${d.used} saved note${d.used === 1 ? '' : 's'}` } : null),
         onStart: (d) => { setMessages((m) => m.map((x) => (x.id === TEMP ? d.user_message : x))); setTitle(d.conversation.title); },
         onModel: (d) => setMessages((m) => m.map((x) => (x.id === streamKey ? { ...x, provider: d.provider, model: d.model } : x))),
         onDelta: (t) => setMessages((m) => m.map((x) => (x.id === streamKey ? { ...x, content: x.content + t } : x))),
@@ -75,6 +79,13 @@ export function Chat() {
     return finalMsg && !failed ? (finalMsg as Message).content : null;
   }
 
+  async function remember(m: UiMessage) {
+    try {
+      const r = await memoryApi.create({ content: m.content.slice(0, 500), source: 'chat_message', source_conversation_id: id });
+      setMemNote({ text: r.duplicate ? 'You already have that in memory.' : 'Saved to memory.' });
+    } catch (e) { setMemNote({ text: (e as Error).message, warn: true }); }
+  }
+
   const sendRef = useRef(send); sendRef.current = send;
   const conv = useConversation({
     language: voice.prefs?.language ?? 'auto',
@@ -91,6 +102,8 @@ export function Chat() {
       <header className="flex items-center gap-2 border-b border-zinc-200 px-3 py-2.5 dark:border-white/10">
         <button aria-label="Open menu" className="rounded-lg p-2 hover:bg-zinc-100 md:hidden dark:hover:bg-white/5" onClick={shell.openMenu}><Menu size={18} /></button>
         <h2 className="min-w-0 flex-1 truncate text-sm font-medium">{title}</h2>
+        <button onClick={() => setNoMemory((v) => !v)} aria-pressed={noMemory} aria-label={noMemory ? 'Memory is off for this chat' : 'Memory is on for this chat'} title={noMemory ? 'Memory off for this chat — click to turn on' : 'Memory on — click to keep this chat out of memory'}
+          className={`flex items-center gap-1 rounded-full border px-2.5 py-1.5 text-xs ${noMemory ? 'border-amber-500/50 text-amber-600 dark:text-amber-400' : 'border-zinc-200 opacity-70 dark:border-white/10'}`}><Brain size={13} /> {noMemory ? 'Memory off' : 'Memory'}</button>
         <ModelSelector refreshKey={messages.length === 0 ? 0 : 1} />
         <VoiceSelector />
       </header>
@@ -105,10 +118,11 @@ export function Chat() {
               ))}
             </div>
           </div>
-        ) : <MessageList messages={messages} />}
+        ) : <MessageList messages={messages} onRemember={(m) => void remember(m)} />}
       </div>
       <div className="px-3 pb-4 pt-2">
         {(voice.error || voice.note) && <p role="status" className="mx-auto mb-2 max-w-3xl rounded-xl bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-300">{voice.error ?? voice.note}</p>}
+        {memNote && <p role="status" data-testid="mem-note" className={`mx-auto mb-2 max-w-3xl rounded-xl px-3 py-2 text-sm ${memNote.warn ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300' : 'bg-brand-500/10'}`}>{memNote.text} · <Link to="/memory" className="underline">Manage memory</Link></p>}
         {note && <p role="status" className="mx-auto mb-2 max-w-3xl rounded-xl bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-300">{note}</p>}
         {error && (
           <p role="alert" className="mx-auto mb-2 max-w-3xl rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-500">

@@ -45,6 +45,7 @@ fun AppRoot(vm: ChatViewModel, signedIn: Boolean) {
         Screen.Voice -> VoiceStudioScreen(vm)
         Screen.Ai -> AiSettingsScreen(vm)
         Screen.Usage -> UsageScreen(vm)
+        Screen.Memory -> MemoryScreen(vm)
     }
 }
 
@@ -74,6 +75,10 @@ fun HomeScreen(vm: ChatViewModel) {
                         if (ui.needsSetup) TextButton({ vm.go(Screen.Ai) }) { Text("Set up AI") }
                     }
                 }
+                ui.memNote?.let { n -> Row(Modifier.padding(horizontal = 20.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(n, color = if (ui.memWarn) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f, fill = false))
+                    TextButton({ vm.go(Screen.Memory) }) { Text("Manage") }
+                } }
                 ui.note?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp)) }
                 if (ui.streaming) {
                     OutlinedButton({ vm.stopGenerating() }, Modifier.align(Alignment.CenterHorizontally), shape = CircleShape) { Icon(Icons.Default.Stop, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text("Stop generating") }
@@ -89,12 +94,14 @@ fun HomeScreen(vm: ChatViewModel) {
 @Composable
 private fun ControlStrip(vm: ChatViewModel) {
     val ai by vm.ai.collectAsState()
+    val ui by vm.ui.collectAsState()
     val voice by vm.voice.collectAsState()
     val speaking by vm.speaking.collectAsState()
     var menu by remember { mutableStateOf(false) }
     val provider = ai.settings?.provider ?: ai.providers.firstOrNull { it.configured }?.id
     val model = ai.settings?.model
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        FilterChip(ui.memoryOff, { vm.toggleChatMemory() }, label = { Text(if (ui.memoryOff) "Memory off" else "Memory") }, leadingIcon = { Icon(Icons.Default.Psychology, null, Modifier.size(16.dp)) })
         Box {
             AssistChip({ menu = true }, label = { Text(model ?: "Choose model", maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 150.dp)) }, leadingIcon = { Icon(Icons.Default.Memory, null, Modifier.size(16.dp)) })
             DropdownMenu(menu, { menu = false }) {
@@ -142,6 +149,7 @@ private fun MessageList(messages: List<Message>, vm: ChatViewModel) {
         items(messages, key = { it.id }) { m ->
             if (m.role == "user") {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    if (m.id != "pending-user") IconButton({ vm.rememberMessage(m) }, Modifier.size(32.dp).align(Alignment.Bottom)) { Icon(Icons.Default.BookmarkAdd, "Remember this", Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                     Text(m.content, color = Color.White, modifier = Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(22.dp, 22.dp, 6.dp, 22.dp)).background(BrandBrush).padding(horizontal = 16.dp, vertical = 10.dp))
                 }
             } else {
@@ -203,6 +211,7 @@ private fun DrawerContent(ui: UiState, vm: ChatViewModel, close: () -> Unit) {
         }
         HorizontalDivider(Modifier.padding(vertical = 4.dp))
         NavItem(Icons.Default.Memory, "AI models & keys") { vm.go(Screen.Ai); close() }
+        NavItem(Icons.Default.Psychology, "Memory") { vm.go(Screen.Memory); close() }
         NavItem(Icons.Default.BarChart, "Usage") { vm.go(Screen.Usage); close() }
         NavItem(Icons.Default.GraphicEq, "Voice Studio") { vm.go(Screen.Voice); close() }
         NavItem(Icons.AutoMirrored.Filled.Logout, "Sign out") { vm.signOut() }
