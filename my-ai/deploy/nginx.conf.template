@@ -1,0 +1,40 @@
+server {
+  listen 80;
+  server_name _;
+  root /usr/share/nginx/html;
+  index index.html;
+  server_tokens off;
+
+  include /etc/nginx/conf.d/security-headers.inc;   # CSP: only our own origin + the Supabase project; blob: is needed for mic worklet / audio playback.
+
+  location = /healthz { access_log off; include /etc/nginx/conf.d/security-headers.inc; add_header Content-Type text/plain; return 200 "ok\n"; }
+
+  # API → server. Streaming chat is Server-Sent Events: buffering must be OFF or replies arrive all at once at the end.
+  location /api/ {
+    proxy_pass http://${API_UPSTREAM};
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $http_x_forwarded_proto;
+    proxy_buffering off;
+    proxy_cache off;
+    proxy_read_timeout 300s;
+    client_max_body_size 12m;          # transcription audio is capped at 8 MB by the server
+  }
+  location /api/voice/clones {         # up to 25 samples x 10 MB
+    proxy_pass http://${API_UPSTREAM};
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_request_buffering off;
+    proxy_read_timeout 180s;
+    client_max_body_size 260m;
+  }
+
+  # Hashed build assets can be cached forever; index.html must always be revalidated so updates roll out.
+  location /assets/ { include /etc/nginx/conf.d/security-headers.inc; add_header Cache-Control "public, max-age=31536000, immutable"; try_files $uri =404; }
+  location = /index.html { include /etc/nginx/conf.d/security-headers.inc; add_header Cache-Control "no-cache"; }
+  location / { try_files $uri /index.html; }   # SPA fallback for /c/:id, /memory, …
+}

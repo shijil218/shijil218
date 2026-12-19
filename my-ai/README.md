@@ -1,6 +1,6 @@
 # MY AI — personal voice assistant
 
-Monorepo. Built phase by phase; **only Phase 1 (+ Android scaffold) exists so far** — see status below.
+Monorepo. Built phase by phase — see status below. Deployment: docs/DEPLOY.md.
 
 ```
 my-ai/
@@ -30,7 +30,7 @@ Supabase URL + anon key.
 | 4 | Voice cloning (consent-based) | ✅ built; untested against live ElevenLabs |
 | 5 | Memory (user-controlled notes) | ✅ server + web + Android; see docs/MEMORY.md. Apply migration 0004. Not run on a device. |
 | 6 | Cross-device polish + sync (devices, live sync, theme, offline banner) | ✅ web + Android + server; see docs/SYNC.md. Windows dropped. Android not run on a device. |
-| 7 | Tests, deploy, installers | ⏳ |
+| 7 | Production hardening, Docker, CI, Android release signing, smoke test | ✅ see docs/DEPLOY.md. Workflows, Caddy TLS and the release APK on a device are unverified. |
 
 **Note:** AI replies need at least one provider key (docs/AI.md). Adapters are tested against mocked provider streams, not live APIs.
 

@@ -19,7 +19,7 @@ import type { AiEnv, AiRegistry } from './ai/service.js';
 import { aiRouter } from './ai/routes.js';
 import { AiError } from './ai/types.js';
 
-export type Deps = { config: Pick<Config, 'corsOrigins'>; authenticate: Authenticator; storeFor: StoreFactory; voice?: { store: VoiceStore; registry: Registry; stt?: SttRegistry }; sessions?: Sessions; ai?: { store: AiStore; registry: AiRegistry; env: AiEnv; contextBudget?: number } };
+export type Deps = { config: Pick<Config, 'corsOrigins'> & Partial<Pick<Config, 'trustProxy' | 'logRequests'>>; authenticate: Authenticator; storeFor: StoreFactory; voice?: { store: VoiceStore; registry: Registry; stt?: SttRegistry }; sessions?: Sessions; ai?: { store: AiStore; registry: AiRegistry; env: AiEnv; contextBudget?: number } };
 
 const disabledAi: express.RequestHandler = (req, res, next) =>
   /^\/ai(\/|$)|^\/conversations\/[^/]+\/chat$/.test(req.path) ? void res.status(503).json({ error: 'AI is disabled: set SUPABASE_SERVICE_ROLE_KEY on the server.', code: 'ai_disabled' }) : next();
@@ -27,7 +27,7 @@ const disabledAi: express.RequestHandler = (req, res, next) =>
 export function createApp({ config, authenticate, storeFor, voice, ai, sessions }: Deps) {
   const app = express();
   app.disable('x-powered-by');
-  app.set('trust proxy', 1);
+  app.set('trust proxy', config.trustProxy ?? 1);
   app.use(helmet());
   app.use(
     cors({
@@ -41,9 +41,13 @@ export function createApp({ config, authenticate, storeFor, voice, ai, sessions 
     }),
   );
   app.use(express.json({ limit: '256kb' }));
+  // One log line per API request: method, path (no query string), status, duration. Never headers, bodies or tokens.
+  if (config.logRequests) app.use((req, res, next) => { const t0 = Date.now(); res.on('finish', () => { if (req.path !== '/health') console.log(JSON.stringify({ t: new Date().toISOString(), m: req.method, p: req.path, s: res.statusCode, ms: Date.now() - t0 })); }); next(); });
   app.use(rateLimit({ windowMs: 60_000, limit: 300, standardHeaders: true, legacyHeaders: false }));
 
-  app.get('/health', (_req, res) => res.json({ ok: true }));
+  app.get('/health', (_req, res) => res.json({ ok: true })); // liveness: process is up (used by Docker/load balancers)
+  // Readiness: which optional subsystems are enabled. Never reveals keys or values.
+  app.get('/ready', (_req, res) => res.json({ ok: true, features: { voice: Boolean(voice), speech_to_text: Boolean(voice?.stt), ai: Boolean(ai), sign_out_others: Boolean(sessions) } }));
   const auth = requireAuth(authenticate, storeFor);
   app.use('/api/voice', auth, voice ? voiceRouter(voice) : (_req, res) => res.status(503).json({ error: 'Voice engine is disabled: set SUPABASE_SERVICE_ROLE_KEY on the server.', code: 'voice_disabled' }));
   app.use('/api/memory', auth, memoryRouter());

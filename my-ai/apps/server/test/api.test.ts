@@ -100,3 +100,12 @@ describe('cors + config', () => {
     expect(escapeLike('50%_off')).toBe('50\\%\\_off');
   });
 });
+
+describe('operational endpoints', () => {
+  it('/health and /ready are public, and /ready exposes only booleans', async () => {
+    const app = createApp({ config: { corsOrigins: [] }, authenticate: async () => null, storeFor: () => { throw new Error('unused'); } });
+    expect((await request(app).get('/health')).body).toEqual({ ok: true });
+    const r = await request(app).get('/ready');
+    expect(r.body).toEqual({ ok: true, features: { voice: false, speech_to_text: false, ai: false, sign_out_others: false } });
+  });
+});

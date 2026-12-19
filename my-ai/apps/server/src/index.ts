@@ -21,4 +21,17 @@ const app = createApp({
   authenticate: supabaseAuthenticator(config),
   storeFor: supabaseStoreFactory(config),
 });
-app.listen(config.port, () => console.log(`MY AI server listening on :${config.port}`));
+const server = app.listen(config.port, () => console.log(`MY AI server listening on :${config.port}${config.production ? ' (production)' : ''}`));
+
+// Graceful shutdown: stop accepting connections, let in-flight requests (including chat streams) finish, then exit.
+let closing = false;
+const shutdown = (sig: string) => {
+  if (closing) return; closing = true;
+  console.log(`${sig} received, shutting down…`);
+  server.close(() => process.exit(0));
+  server.closeIdleConnections?.();
+  setTimeout(() => { console.warn('forcing exit after 25s'); process.exit(1); }, 25_000).unref();
+};
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('unhandledRejection', (e) => console.error('unhandledRejection:', e instanceof Error ? e.message : e));

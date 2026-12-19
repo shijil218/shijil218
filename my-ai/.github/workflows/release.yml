@@ -1,0 +1,54 @@
+name: Release
+# Runs when you push a tag like v0.2.0. Publishes container images to GHCR and attaches a signed Android build to a GitHub release.
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+  packages: write
+jobs:
+  images:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with: { registry: ghcr.io, username: '${{ github.actor }}', password: '${{ secrets.GITHUB_TOKEN }}' }
+      - name: Lower-case repo name
+        run: echo "IMG=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+      - name: Server image
+        run: |
+          docker build -f deploy/Dockerfile.server -t $IMG-server:${GITHUB_REF_NAME} .
+          docker push $IMG-server:${GITHUB_REF_NAME}
+      - name: Web image (public Supabase values are baked in at build time)
+        run: |
+          docker build -f deploy/Dockerfile.web -t $IMG-web:${GITHUB_REF_NAME} \
+            --build-arg VITE_SUPABASE_URL='${{ secrets.SUPABASE_URL }}' \
+            --build-arg VITE_SUPABASE_ANON_KEY='${{ secrets.SUPABASE_ANON_KEY }}' .
+          docker push $IMG-web:${GITHUB_REF_NAME}
+  android:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Decode keystore
+        run: echo '${{ secrets.ANDROID_KEYSTORE_BASE64 }}' | base64 -d > "$RUNNER_TEMP/release.jks"
+      - name: Build signed APK + AAB
+        working-directory: apps/android
+        env:
+          KEYSTORE_FILE: ${{ runner.temp }}/release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          API_URL: ${{ secrets.API_URL }}
+          VERSION_NAME: ${{ github.ref_name }}
+          VERSION_CODE: ${{ github.run_number }}
+        run: ./gradlew --no-daemon assembleRelease bundleRelease
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            apps/android/app/build/outputs/apk/release/app-release.apk
+            apps/android/app/build/outputs/bundle/release/app-release.aab
