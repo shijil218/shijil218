@@ -8,3 +8,4 @@ deploy/.env.production
 *.jks
 *.keystore
 keystore.properties
+dist-apk/
