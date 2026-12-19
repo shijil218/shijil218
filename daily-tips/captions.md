@@ -237,3 +237,47 @@ Ctrl + F → വാക്ക് type ചെയ്യൂ → എല്ലായ�
 📞 +91 94475 40218 (WhatsApp) · 🌐 www.kannurcomputers.com
 📍 Chakkarakal Bus Stand, Near Sana Fancy, Kannur
 #kannur #techtips #keyboardshortcuts #studenttips #malayalamtechtips #kannurcomputers
+
+---
+
+## Day 6
+
+### Tip 26 · Undo a mistake (tip-26-undo-redo.mp4)
+അബദ്ധത്തിൽ type ചെയ്തത് delete ആയിപ്പോയോ? 😱
+Ctrl + Z → ഉടനെ തിരികെ! പല തവണ അമർത്തിയാൽ കൂടുതൽ പിന്നിലേക്ക്. വേണ്ടായിരുന്നെങ്കിൽ Ctrl + Y ✅
+Save ചെയ്ത് വെക്കൂ 🔖
+📞 +91 94475 40218 (WhatsApp) · 🌐 www.kannurcomputers.com
+📍 Chakkarakal Bus Stand, Near Sana Fancy, Kannur
+#kannur #keyboardshortcuts #windowstips #techtips #malayalamtechtips #kannurcomputers
+
+### Tip 27 · Battery health check (tip-27-battery-report.mp4)
+Laptop battery എത്ര നല്ലതാണെന്ന് അറിയണോ? 🔋 ഒരു app-ഉം വേണ്ട!
+Start → cmd → `powercfg /batteryreport` → Enter. Report-ൽ Design capacity-യും Full charge capacity-യും compare ചെയ്യൂ. വലിയ വ്യത്യാസം ഉണ്ടെങ്കിൽ battery മാറ്റാൻ സമയമായി.
+Original battery replacement-ന് വിളിക്കൂ!
+📞 +91 94475 40218 (WhatsApp) · 🌐 www.kannurcomputers.com
+📍 Chakkarakal Bus Stand, Near Sana Fancy, Kannur
+#kannur #chakkarakal #laptopbattery #batteryhealth #laptoptips #malayalamtechtips #kannurcomputers
+
+### Tip 28 · Free built-in antivirus (tip-28-windows-security.mp4)
+Antivirus-ന് പൈസ കൊടുക്കണോ എന്ന് സംശയമുണ്ടോ? 🛡️
+Windows Security already ഉണ്ട്! Virus & threat protection → Quick scan. Cracked software download ചെയ്യരുത്, virus കൂടുതലും വരുന്നത് അതിലൂടെയാണ് ⚠️
+📞 +91 94475 40218 (WhatsApp) · 🌐 www.kannurcomputers.com
+📍 Chakkarakal Bus Stand, Near Sana Fancy, Kannur
+#kannur #antivirus #cybersecurity #windowssecurity #techtips #malayalamtechtips #kannurcomputers
+
+### Tip 29 · Water spill on laptop (tip-29-water-spill.mp4)
+Laptop-ൽ ചായയോ വെള്ളമോ വീണോ? ☕💻 ആദ്യത്തെ ഒരു മിനിറ്റാണ് പ്രധാനം!
+✅ ഉടനെ power off, charger ഊരൂ
+✅ തുറന്ന് തലകീഴായി tent പോലെ വെക്കൂ
+❌ Hair dryer-ഉം വെയിലും വേണ്ട, on ചെയ്ത് നോക്കരുത്
+ഉടനെ ഞങ്ങളുടെ അടുത്ത് എത്തിക്കൂ!
+📞 +91 94475 40218 (WhatsApp) · 🌐 www.kannurcomputers.com
+📍 Chakkarakal Bus Stand, Near Sana Fancy, Kannur
+#kannur #chakkarakal #laptoprepair #waterdamage #laptoptips #malayalamtechtips #kannurcomputers
+
+### Tip 30 · Switch windows fast (tip-30-alt-tab.mp4)
+തുറന്ന apps-നിടയിൽ മാറാൻ ഓരോ തവണയും mouse എടുക്കുകയാണോ? 🖱️
+Alt പിടിച്ച് Tab അമർത്തൂ → എല്ലാ windows-ഉം കാണാം → Alt വിടാതെ Tab അമർത്തി മാറൂ → Alt വിട്ടാൽ ആ window മുന്നിൽ ✅
+📞 +91 94475 40218 (WhatsApp) · 🌐 www.kannurcomputers.com
+📍 Chakkarakal Bus Stand, Near Sana Fancy, Kannur
+#kannur #keyboardshortcuts #windowstips #productivity #malayalamtechtips #kannurcomputers
